@@ -1,0 +1,17 @@
+# monpick.github.io — robots.txt
+# 목적: 검색엔진(네이버 Yeti 포함) 전체 공개. 차단 규칙을 두지 않습니다.
+
+User-agent: *
+Allow: /
+
+# 네이버 검색로봇
+User-agent: Yeti
+Allow: /
+
+# Google 검색 · 애드센스 심사 크롤러
+User-agent: Googlebot
+Allow: /
+User-agent: Mediapartners-Google
+Allow: /
+
+Sitemap: https://monpick.github.io/salary-benefit-calculator/sitemap.xml
