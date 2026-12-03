@@ -15,3 +15,4 @@ User-agent: Mediapartners-Google
 Allow: /
 
 Sitemap: https://monpick.github.io/salary-benefit-calculator/sitemap.xml
+Sitemap: https://monpick.github.io/hushstone/sitemap.xml
