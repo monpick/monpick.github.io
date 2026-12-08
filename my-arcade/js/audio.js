@@ -5,7 +5,8 @@
   'use strict';
 
   var ctx = null, master = null, sfxBus = null, musicBus = null, noiseBuf = null;
-  var musicTimer = null, track = null, step = 0, nextTime = 0, tempo = 104, enabled = true, era = 'modern';
+  var armed = false;
+  var musicTimer = null, track = null, want = 'lobby', hours = 'open', step = 0, nextTime = 0, tempo = 104, enabled = true, era = 'modern';
   var T = {};
 
   function midi(n) { return 440 * Math.pow(2, (n - 69) / 12); }
@@ -93,7 +94,24 @@
     },
     tick: function () { tone(1200, 0.025, 'square', 0.07); },
     deny: function () { tone(200, 0.12, 'square', 0.12, null, 140); },
-    drag: function () { tone(440, 0.02, 'triangle', 0.05); }
+    drag: function () { tone(440, 0.02, 'triangle', 0.05); },
+    /* 동전이 슬롯으로 떨어질 때 — 짤랑 */
+    insert: function () {
+      var t = ctx.currentTime;
+      tone(1760, 0.05, 'triangle', 0.12, t);
+      tone(2349, 0.07, 'triangle', 0.09, t + 0.05);
+      tone(1319, 0.05, 'square', 0.08, t + 0.12);
+      tone(2093, 0.16, 'triangle', 0.1, t + 0.18);
+      noise(0.09, 0.06, t + 0.02, 2600);
+    },
+    /* PRESS START */
+    press: function () {
+      var t = ctx.currentTime, seq = [72, 79, 84, 91];
+      seq.forEach(function (n, i) { tone(midi(n), 0.08, 'square', 0.12, t + i * 0.05); });
+    },
+    dodge: function () { tone(520, 0.09, 'triangle', 0.1, null, 900); noise(0.06, 0.05, null, 1800); },
+    focus: function () { tone(880, 0.04, 'sine', 0.06); },
+    hold: function () { tone(392, 0.06, 'square', 0.09); tone(523, 0.06, 'square', 0.08, ctx.currentTime + 0.06); }
   };
 
   var LABELS = [
@@ -112,7 +130,9 @@
     ['continue', '컨티뉴', '이어하기를 결정했을 때'],
     ['clear', '스테이지 클리어', '한 구간을 넘겼을 때'],
     ['tick', '카운트', '컨티뉴 9초가 줄어들 때'],
-    ['deny', '거절', '코인이 모자랄 때']
+    ['deny', '거절', '코인이 모자랐을 때'],
+    ['insert', '동전 떨어짐', '100원을 넣었을 때'],
+    ['press', 'PRESS START', '시작 버튼이 켜질 때']
   ];
 
   /* ── 배경음 ─────────────────────────────────────────────── */
@@ -142,6 +162,29 @@
       bass: [
         [0, 45, 2], [2, 45, 2], [4, 52, 2], [6, 45, 2], [8, 43, 2], [10, 43, 2], [12, 50, 2], [14, 43, 2],
         [16, 41, 2], [18, 41, 2], [20, 48, 2], [22, 41, 2], [24, 40, 2], [26, 40, 2], [28, 47, 2], [30, 47, 2]
+      ]
+    },
+    /* 심야 — 조명이 반쯤 꺼진 시간의 느린 로비 */
+    late: {
+      tempo: 74, len: 48,
+      lead: [
+        [0, 72, 4], [4, 75, 4], [8, 79, 6], [14, 77, 2], [16, 72, 4],
+        [20, 70, 4], [24, 67, 6], [30, 70, 2], [32, 72, 4], [36, 75, 4],
+        [40, 77, 6], [46, 72, 2]
+      ],
+      bass: [
+        [0, 36, 8], [8, 43, 8], [16, 41, 8], [24, 38, 8], [32, 36, 8], [40, 43, 8]
+      ]
+    },
+    /* 마감 — 문 닫은 방에서 새는 소리 */
+    closed: {
+      tempo: 62, len: 48,
+      lead: [
+        [0, 69, 6], [6, 72, 6], [12, 76, 8], [20, 74, 4], [24, 72, 8],
+        [32, 69, 6], [38, 67, 10]
+      ],
+      bass: [
+        [0, 45, 12], [12, 41, 12], [24, 43, 12], [36, 45, 12]
       ]
     },
     retro: {
@@ -201,7 +244,7 @@
   }
 
   function startLoop() {
-    if (musicTimer || !ctx) return;
+    if (musicTimer || !ctx || !armed) return;
     nextTime = ctx.currentTime + 0.08; step = 0;
     musicBus.gain.cancelScheduledValues(ctx.currentTime);
     musicBus.gain.setValueAtTime(0.0001, ctx.currentTime);
@@ -218,8 +261,16 @@
     }
   }
 
+  function resolveTrack() {
+    if (want === 'game') return 'game';
+    if (era === '1998') return 'retro';
+    if (hours === 'late') return 'late';
+    if (hours === 'closed') return 'closed';
+    return 'lobby';
+  }
+
   var API = {
-    init: function () { var ok = ensure(); if (ok) API.setEnabled(API.isEnabled()); return ok; },
+    init: function () { armed = true; var ok = ensure(); if (ok) API.setEnabled(API.isEnabled()); return ok; },
     isEnabled: function () { return enabled; },
     setEnabled: function (on) {
       enabled = !!on;
@@ -227,26 +278,34 @@
       if (track) startLoop();
     },
     play: function (name) {
-      if (!enabled) return;
+      if (!enabled || !armed) return;      // 첫 터치 전에는 소리 장치를 열지 않는다
       if (!ensure()) return;
       var f = SFX[name]; if (f) { try { f(); } catch (e) { } }
     },
     setEra: function (e) {
       era = e === '1998' ? '1998' : 'modern';
-      if (track) { var t = track; track = null; API.setTrack(t); }
+      if (want === 'lobby') { var same = track; track = null; if (same) API.setTrack('lobby'); }
     },
+    /* 영업 중 / 심야 / 마감 — 로비 배경음이 함께 바뀐다 */
+    setHours: function (h) {
+      var next = h === 'late' || h === 'closed' ? h : 'open';
+      if (hours === next) return;
+      hours = next;
+      if (want === 'lobby') { track = null; API.setTrack('lobby'); }
+    },
+    getHours: function () { return hours; },
     setTrack: function (name) {
-      if (era === '1998' && name === 'lobby') name = 'retro';
-      if (era !== '1998' && name === 'retro') name = 'lobby';
-      if (track === name) return;
-      track = name;
+      want = name === 'game' ? 'game' : 'lobby';
+      var target = resolveTrack();
+      if (track === target) return;
+      track = target;
       if (!enabled || !track) { stopLoop(); return; }
       if (!ensure()) return;
       stopLoop();
       // stopLoop가 페이드아웃을 예약하므로 다음 틱에 새로 시작
       setTimeout(function () { if (track && enabled) startLoop(); }, 320);
     },
-    getTrack: function () { return track; },
+    getTrack: function () { return want; },
     labels: LABELS,
     tone: tone,
     muted: function () { stopLoop(); }
