@@ -166,7 +166,7 @@
           var a = st.enemies[i], b = st.enemies[j];
           if (a.dead || b.dead) continue;
           var d = b.x - a.x;
-          if (Math.abs(d) < 24) { var push = (24 - Math.abs(d)) * 0.5; a.x -= push * Math.sign(d || 1); b.x += push * Math.sign(d || 1); }
+          if (Math.abs(d) < 32) { var push = (32 - Math.abs(d)) * 0.5; a.x -= push * Math.sign(d || 1); b.x += push * Math.sign(d || 1); }
         }
       }
     }
@@ -596,14 +596,14 @@
       var j = bridge.joy ? bridge.joy() : null;
       if (!j || !j.active) {
         /* 손을 대기 전: 어디를 누르면 스틱이 생기는지 흐리게 보여 준다 */
-        ctx.globalAlpha = 0.18;
+        ctx.globalAlpha = 0.16;
         ctx.strokeStyle = '#7fe0c8'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(64, H - 64, 40, 0, 7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(42, H - 34, 26, 0, 7); ctx.stroke();
         ctx.fillStyle = '#7fe0c8';
-        ctx.beginPath(); ctx.arc(64, H - 64, 14, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(42, H - 34, 9, 0, 7); ctx.fill();
         ctx.globalAlpha = 0.3;
-        ctx.fillStyle = '#9ad8c8'; ctx.font = '8px "Galmuri11", sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('여기를 밀어 이동', 64, H - 12);
+        ctx.fillStyle = '#9ad8c8'; ctx.font = '8px "Galmuri11", sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('여기를 밀어 이동', 74, H - 30);
         ctx.globalAlpha = 1;
       }
       if (j && j.active) {
