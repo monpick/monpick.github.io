@@ -355,13 +355,12 @@
             st.items.push({ x: bo.x - 30, y: bo.y, vy: 58, kind: 'P', t: 0 });
             st.items.push({ x: bo.x + 30, y: bo.y, vy: 58, kind: 'B', t: 0 });
           }
-          if (bo.dead) {
-            bo.deathT += dt;
-            if (bo.deathT < 1.1 && rnd() < dt * 8) boom(bo.x + (rnd() - 0.5) * 120, bo.y + (rnd() - 0.5) * 50, false);
-            if (bo.deathT > 1.2) {
-              st.boss = null; st.wave += 1; st.waveT = 0; st.spawnT = 0.9;
-              st.msg = 'STAGE ' + st.wave; st.msgT = 1.5;
-            }
+        } else {
+          bo.deathT += dt;
+          if (bo.deathT < 1.1 && rnd() < dt * 8) boom(bo.x + (rnd() - 0.5) * 120, bo.y + (rnd() - 0.5) * 50, false);
+          if (bo.deathT > 1.2) {
+            st.boss = null; st.wave += 1; st.waveT = 0; st.spawnT = 0.9;
+            st.msg = 'STAGE ' + st.wave; st.msgT = 1.5;
           }
         }
       }
