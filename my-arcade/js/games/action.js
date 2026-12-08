@@ -38,7 +38,7 @@
         p: {
           x: 60, y: GROUND, z: 0, vx: 0, vy: 0, onGround: true, face: 1, hp: 100, maxHp: 100,
           state: 'idle', atk: 0, atkT: 0, cool: 0, combo: 0, comboT: 0, hitCombo: 0, hitComboT: 0,
-          inv: 0, dodgeT: 0, dodgeCd: 0, hitSet: [], walk: 0, hurtT: 0
+          inv: 0, dodgeT: 0, dodgeCd: 0, hitSet: [], walk: 0, hurtT: 0, stepIx: 0
         },
         enemies: [], spawns: [], boss: null, bossKills: 0, maxCombo: 0,
         parts: [], rain: [], texts: [], msg: 'STAGE 1', msgT: 2.0, clearT: 0, bossSpawned: false
@@ -71,7 +71,7 @@
       var e = {
         type: type, x: x, y: GROUND, vx: 0, vy: 0, face: -1, hp: k.hp, maxHp: k.hp,
         state: 'walk', atk: 0, cool: 0.8, hitstun: 0, inv: 0, flash: 0, walk: rnd() * 6,
-        dead: false, deathT: 0, punched: false, scale: k.scale
+        dead: false, deathT: 0, punched: false, scale: k.scale, windMax: 0.3
       };
       var sg = st.stage - 1;
       e.hp = Math.round(e.hp * (1 + 0.24 * sg) + 4 * sg);
@@ -86,7 +86,7 @@
       st.boss = {
         x: 2800, y: GROUND, vx: 0, hp: 280 + st.stage * 60, maxHp: 280 + st.stage * 60,
         face: -1, state: 'idle', atk: 0, cool: 1.4, hitstun: 0, flash: 0, walk: 0,
-        dead: false, deathT: 0, wind: 0, punched: false
+        dead: false, deathT: 0, wind: 0, windMax: 0.45, punched: false
       };
       st.msg = 'BOSS'; st.msgT = 2;
       bridge.playSfx('bosswarn');
@@ -206,7 +206,15 @@
       if (p.state !== 'hurt') {
         if (mx !== 0 && p.state !== 'attack') {
           p.vx = mx * 158; p.face = mx; p.state = 'walk';
-          p.walk += dt * 9;
+          /* 4프레임 걷기: 2π = 한 사이클(두 걸음) */
+          p.walk += dt * 11;
+          var stepIx = Math.floor(p.walk / (Math.PI / 2));
+          if (stepIx !== p.stepIx) {
+            /* 발 디딤 — 발밑 먼지 */
+            p.stepIx = stepIx;
+            addPart(p.x - p.face * 5, p.y - 1, 2, '#7a7068', 38);
+            addPart(p.x - p.face * 5, p.y - 1, 1, '#a89a86', 26);
+          }
         } else if (p.state !== 'attack') { p.vx = 0; p.state = 'idle'; }
       }
       if (p.state === 'attack') {
@@ -290,11 +298,12 @@
         e.hitstun = Math.max(0, e.hitstun - dt);
         e.inv = Math.max(0, e.inv - dt);
         e.walk += dt * (e.type === 'knife' ? 11 : 8);
+        /* 예비동작·공격 중에는 방향을 고정한다 (휘두르는 도중에 홱 돌지 않게) */
+        if (e.state !== 'wind' && e.state !== 'attack') e.face = p.x > e.x ? 1 : -1;
         if (e.hitstun > 0) continue;
         var dx = p.x - e.x, adx = Math.abs(dx);
-        e.face = dx > 0 ? 1 : -1;
         if (e.state !== 'wind' && e.state !== 'attack') {
-          if (adx > 34 || Math.abs(p.y - e.y) > 30) {
+          if (adx > 44 || Math.abs(p.y - e.y) > 30) {
             e.x += e.face * k.speed * (e.speedMul || 1) * dt;
             e.state = 'walk';
             if (e.type === 'brute' && rnd() < dt * 0.6) st.shake = Math.max(st.shake, 2);
@@ -304,6 +313,7 @@
             if (e.cool <= 0) {
               e.state = 'wind';
               e.wind = (e.type === 'knife' ? 0.2 : e.type === 'brute' ? 0.4 : 0.32) * (e.coolMul || 1);
+              e.windMax = e.wind;
               e.cool = (e.type === 'knife' ? 0.9 : 1.4 + rnd() * 0.8) * (e.coolMul || 1);
             }
           }
@@ -314,7 +324,7 @@
         }
         if (e.state === 'attack') {
           e.atk -= dt;
-          if (!e.punched && Math.abs(p.x - e.x) < k.reach && Math.abs(p.y - e.y) < 18 + 40) {
+          if (!e.punched && Math.abs(p.x - e.x) < k.reach + 8 && Math.abs(p.y - e.y) < 18 + 40) {
             e.punched = true;
             hurtPlayer(Math.round(k.dmg * (e.dmgMul || 1)), e.x);
           }
@@ -331,21 +341,24 @@
         b.flash = Math.max(0, b.flash - dt);
         b.walk += dt * 4;
         var bdx = p.x - b.x;
-        b.face = bdx > 0 ? 1 : -1;
         b.hitstun = Math.max(0, b.hitstun - dt);
+        /* 보스도 주인공 쪽을 바라본다. 휘두르는 중에는 방향 고정. */
+        if (b.state !== 'wind' && b.state !== 'attack') b.face = bdx > 0 ? 1 : -1;
         if (b.hitstun <= 0) {
           if (b.state === 'idle') {
-            if (Math.abs(bdx) > 80) { b.x += b.face * 52 * dt; b.state = 'walk'; }
-            else { b.cool -= dt; if (b.cool <= 0) { b.state = 'wind'; b.wind = Math.max(0.22, 0.45 - 0.02 * st.stage); b.cool = Math.max(0.5, (1.2 + rnd()) * Math.max(0.45, 1 - 0.09 * (st.stage - 1))); } }
+            if (Math.abs(bdx) > 80) { b.state = 'walk'; }
+            else { b.cool -= dt; if (b.cool <= 0) { b.state = 'wind'; b.wind = Math.max(0.22, 0.45 - 0.02 * st.stage); b.windMax = b.wind; b.cool = Math.max(0.5, (1.2 + rnd()) * Math.max(0.45, 1 - 0.09 * (st.stage - 1))); } }
           } else if (b.state === 'walk') {
+            /* 걸어오면서 다가온다 */
+            if (Math.abs(bdx) > 78) b.x += b.face * 54 * dt;
             b.cool -= dt;
-            if (b.cool <= 0 && Math.abs(bdx) < 90) { b.state = 'wind'; b.wind = 0.4; b.cool = 1.4; }
+            if (b.cool <= 0 && Math.abs(bdx) < 92) { b.state = 'wind'; b.wind = 0.4; b.windMax = b.wind; b.cool = 1.4; }
           } else if (b.state === 'wind') {
             b.wind -= dt;
             if (b.wind <= 0) { b.state = 'attack'; b.atk = 0.2; b.punched = false; }
           } else if (b.state === 'attack') {
             b.atk -= dt;
-            if (!b.punched && Math.abs(p.x - b.x) < 82 && Math.abs(p.y - b.y) < 18 + 52) {
+            if (!b.punched && Math.abs(p.x - b.x) < 92 && Math.abs(p.y - b.y) < 18 + 52) {
               b.punched = true; hurtPlayer(18 + Math.min(10, st.stage - 1) * 2, b.x); st.shake = 16;
             }
             if (b.atk <= 0) b.state = 'idle';
@@ -435,6 +448,106 @@
       ctx.fillStyle = '#33292a'; ctx.fillRect(0, GROUND, W, H - GROUND);
     }
 
+    /* ── 적 공격 연출 ───────────────────────────────────────
+       예비동작: 손 쪽으로 빛이 모이고 "!" 경고가 뜬다.
+       공격: 앞으로 쏠리면서 팔/무기 궤적과 타격 섬광이 남는다. */
+    function pixDot(x, y, s, col, a) {
+      ctx.globalAlpha = a == null ? 1 : a;
+      ctx.fillStyle = col;
+      ctx.fillRect(Math.round(x), Math.round(y), s, s);
+    }
+
+    function pixArc(cx, cy, r, a0, a1, col, s, a) {
+      ctx.globalAlpha = a == null ? 1 : a;
+      ctx.fillStyle = col;
+      var steps = Math.max(4, Math.round(Math.abs(a1 - a0) * r / Math.max(1, s * 0.8)));
+      for (var i = 0; i <= steps; i++) {
+        var an = a0 + (a1 - a0) * i / steps;
+        ctx.fillRect(Math.round(cx + Math.cos(an) * r), Math.round(cy + Math.sin(an) * r), s, s);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function pixStar(x, y, r, col, a) {
+      ctx.globalAlpha = a == null ? 1 : a;
+      ctx.fillStyle = col;
+      ctx.fillRect(Math.round(x - r), Math.round(y) - 1, r * 2 + 1, 2);
+      ctx.fillRect(Math.round(x) - 1, Math.round(y - r), 2, r * 2 + 1);
+      ctx.fillRect(Math.round(x - r * 0.6), Math.round(y - r * 0.6), 2, 2);
+      ctx.fillRect(Math.round(x + r * 0.6) - 1, Math.round(y + r * 0.6) - 1, 2, 2);
+      ctx.fillRect(Math.round(x - r * 0.6), Math.round(y + r * 0.6) - 1, 2, 2);
+      ctx.fillRect(Math.round(x + r * 0.6) - 1, Math.round(y - r * 0.6), 2, 2);
+      ctx.globalAlpha = 1;
+    }
+
+    /* 예비동작 경고 — 실루엣이 빛나고 주먹 쪽으로 빛이 모인다 */
+    function drawWindTell(e, wp, big) {
+      var face = e.face, s = big ? 3 : 2;
+      var hx = e.x + face * (big ? 24 : 14);
+      var hy = e.y - (big ? 46 : 33);
+      var col = e.type === 'knife' ? '#d8f0ff' : e.type === 'brute' ? '#ff9a52' : '#ffd060';
+      var r = 3 + wp * 6;
+      ctx.globalAlpha = 0.35 + 0.5 * wp;
+      for (var i = 0; i < 4; i++) {
+        var an = i * Math.PI / 2 + st.t * 7;
+        ctx.fillStyle = col;
+        ctx.fillRect(Math.round(hx + Math.cos(an) * r), Math.round(hy + Math.sin(an) * r), s, s);
+      }
+      /* 손끝의 응축광 */
+      ctx.globalAlpha = 0.3 + 0.5 * wp;
+      ctx.fillRect(Math.round(hx) - 1, Math.round(hy) - 1, s + 1, s + 1);
+      ctx.globalAlpha = 1;
+    }
+
+    /* 실제 타격 궤적 */
+    function drawStrike(e, q, big) {
+      var face = e.face;
+      var s = big ? 3 : 2;
+      /* 앞으로 내지르는 구간에서만 보이고 빠르게 사라진다 */
+      var a = Math.min(1, q / 0.18) * (1 - Math.max(0, q - 0.55) / 0.45);
+      if (a <= 0.02) return;
+      if (e.type === 'knife' && !big) {
+        /* 칼날 휘두르기 */
+        var cx = e.x + face * 14, cy = e.y - 38;
+        var a0 = face > 0 ? -1.3 : Math.PI + 1.3;
+        pixArc(cx, cy, 22, a0, a0 + face * 1.7 * Math.min(1, q * 2.4), '#e8f6ff', 2, a * 0.9);
+        pixArc(cx, cy, 18, a0, a0 + face * 1.4 * Math.min(1, q * 2.4), '#8fd8ff', 1, a * 0.7);
+        pixStar(e.x + face * 26, e.y - 36, 3, '#ffffff', a);
+      } else if (e.type === 'brute' && !big) {
+        /* 묵직한 몸통 휘두르기 */
+        var bx = e.x + face * 18, by = e.y - 42;
+        var b0 = face > 0 ? -1.15 : Math.PI + 1.15;
+        pixArc(bx, by, 28, b0, b0 + face * 1.35 * Math.min(1, q * 2), '#ffb070', 3, a * 0.85);
+        pixArc(bx, by, 22, b0, b0 + face * 1.05 * Math.min(1, q * 2), '#fff0c0', 2, a * 0.75);
+        pixStar(e.x + face * 34, e.y - 40, 4, '#fff6d8', a);
+        /* 발밑 먼지 */
+        pixDot(e.x + face * 6, e.y - 2, 2, '#8a7a68', a * 0.5);
+        pixDot(e.x + face * 11, e.y - 1, 2, '#8a7a68', a * 0.4);
+      } else if (big) {
+        /* 보스 — 넓은 강타 + 충격파 */
+        var gx = e.x + face * 30, gy = e.y - 50;
+        var g0 = face > 0 ? -1.45 : Math.PI + 1.45;
+        var sw = g0 + face * 2.0 * Math.min(1, q * 2.2);
+        pixArc(gx, gy, 44, g0, sw, '#ff6a4a', 3, a * 0.85);
+        pixArc(gx, gy, 37, g0, sw, '#ffd8a0', 2, a * 0.8);
+        pixStar(e.x + face * 66, e.y - 46, 6, '#fff2d0', a);
+        ctx.globalAlpha = a * 0.5;
+        ctx.strokeStyle = '#ff8a6a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(e.x + face * 40, e.y - 6, 14 + q * 18, 4 + q * 5, 0, 0, 7); ctx.stroke();
+        ctx.globalAlpha = 1;
+        pixDot(e.x + face * 10, e.y - 3, 2, '#9a8a76', a * 0.6);
+        pixDot(e.x + face * 18, e.y - 2, 3, '#8a7a68', a * 0.5);
+      } else {
+        /* 펀치 — 짧은 찌르기 궤적 + 타격 섬광 */
+        var px2 = e.x + face * 6, py2 = e.y - 36;
+        pixDot(px2 + face * 4, py2 - 1, 2, '#ffe8b0', a * 0.65);
+        pixDot(px2 + face * 9, py2 - 1, 2, '#ffe8b0', a * 0.55);
+        pixDot(px2 + face * 13, py2, 2, '#fff6d8', a * 0.5);
+        pixStar(e.x + face * 25, e.y - 37, 4, '#fff6d8', a);
+      }
+      ctx.globalAlpha = 1;
+    }
+
     function render() {
       ctx.save();
       ctx.clearRect(0, 0, W, H);
@@ -445,6 +558,7 @@
 
       ctx.save();
       ctx.translate(-st.cam, 0);
+      var fxQueue = [];
       /* 적 — 종류별 스프라이트 */
       st.enemies.forEach(function (e) {
         if (e.dead && e.deathT > 0.6) return;
@@ -456,10 +570,29 @@
           Art.actor(ctx, spr, e.x, e.y - 22, { scale: e.scale, face: e.face, state: 'hurt', phase: e.walk, flash: true });
           ctx.restore(); ctx.globalAlpha = 1;
         } else {
+          /* 예비동작은 뒤로 웅크리고, 공격은 앞으로 쏠린다 */
+          var dxo = 0, dyo = 0, atkQ = 0, windQ = 0;
+          if (e.state === 'wind') {
+            windQ = 1 - Math.max(0, e.wind) / (e.windMax || 0.3);
+            dxo = -e.face * (2 + windQ * 3);
+            dyo = Math.round(windQ * 2);
+          } else if (e.state === 'attack') {
+            atkQ = 1 - Math.max(0, e.atk) / 0.16;
+            var push = atkQ < 0.4 ? atkQ / 0.4 : 1 - (atkQ - 0.4) / 0.6;
+            dxo = e.face * (e.type === 'brute' ? 10 : 8) * push;
+            dyo = -Math.round(push * 1.5);
+          }
+          ctx.save();
+          ctx.translate(Math.round(dxo), dyo);
           Art.actor(ctx, spr, e.x, e.y, {
             scale: e.scale, face: e.face, state: stt, phase: e.walk,
-            flash: e.flash > 0, power: 1, windColor: e.type === 'brute' ? '#e0553c' : '#ffd060'
+            flash: e.flash > 0, power: 1, windColor: e.type === 'brute' ? '#e0553c' : '#ffd060',
+            glow: e.state === 'wind' ? (0.07 + 0.13 * windQ) * (0.5 + 0.5 * Math.sin(st.t * 26)) : 0
           });
+          ctx.restore();
+          /* 예비동작·타격 이펙트는 주인공 위에 그린다 (몸에 가려지지 않게) */
+          if (e.state === 'wind') fxQueue.push({ e: e, kind: 'wind', q: windQ });
+          if (e.state === 'attack') fxQueue.push({ e: e, kind: 'attack', q: atkQ });
         }
         if (e.hp < e.maxHp && !e.dead) {
           ctx.fillStyle = '#221014'; ctx.fillRect(e.x - 20, e.y - 82, 40, 4);
@@ -469,17 +602,26 @@
       /* 보스 */
       if (st.boss) {
         var b = st.boss;
+        var bw = b.state === 'wind' ? 1 - Math.max(0, b.wind) / (b.windMax || 0.4) : 0;
+        var bq = b.state === 'attack' ? 1 - Math.max(0, b.atk) / 0.2 : 0;
         if (b.dead) {
           ctx.globalAlpha = Math.max(0, 1 - b.deathT / 1.2);
           Art.actor(ctx, 'boss', b.x, b.y + b.deathT * 20, { scale: 3.4, face: b.face, state: 'hurt', phase: 0, flash: true });
           ctx.globalAlpha = 1;
         } else {
-          Art.actor(ctx, 'boss', b.x, b.y, { scale: 3.4, face: b.face, state: b.state === 'wind' ? 'wind' : b.state === 'attack' ? 'attack' : b.state, phase: b.walk, flash: b.flash > 0, power: 3, windColor: '#ff5a4a' });
+          var bdxo = b.state === 'wind' ? -b.face * (3 + bw * 4) : b.state === 'attack' ? b.face * 10 * (bq < 0.4 ? bq / 0.4 : 1 - (bq - 0.4) / 0.6) : 0;
+          ctx.save();
+          ctx.translate(Math.round(bdxo), 0);
+          Art.actor(ctx, 'boss', b.x, b.y, { scale: 3.4, face: b.face, state: b.state === 'wind' ? 'wind' : b.state === 'attack' ? 'attack' : b.state, phase: b.walk, flash: b.flash > 0, power: 3, windColor: '#ff5a4a',
+            glow: b.state === 'wind' ? (0.06 + 0.14 * bw) * (0.5 + 0.5 * Math.sin(st.t * 22)) : 0 });
+          ctx.restore();
           if (b.state === 'wind') {
+            fxQueue.push({ e: b, kind: 'wind', q: bw, big: true });
             ctx.globalAlpha = 0.4 + 0.3 * Math.sin(st.t * 24);
             ctx.fillStyle = '#e0553c'; ctx.fillRect(b.x - 34, b.y - 84, 68, 4);
             ctx.globalAlpha = 1;
           }
+          if (b.state === 'attack') fxQueue.push({ e: b, kind: 'attack', q: bq, big: true });
         }
       }
       /* 플레이어 */
@@ -493,6 +635,11 @@
           });
         }
       }
+      /* 적 공격 연출 — 주인공 위에 마지막으로 */
+      fxQueue.forEach(function (f) {
+        if (f.kind === 'wind') drawWindTell(f.e, f.q, !!f.big);
+        else drawStrike(f.e, f.q, !!f.big);
+      });
       /* 파티클 */
       st.parts.forEach(function (pa) {
         ctx.globalAlpha = Math.max(0, pa.life / pa.max);
@@ -603,14 +750,37 @@
         if (!st) return null;
         return {
           pState: st.p.state, hurtT: st.p.hurtT, inv: st.p.inv, cool: st.p.cool, atk: st.p.atk,
-          hp: st.p.hp, face: st.p.face, combo: st.p.combo,
-          enemies: st.enemies.map(function (e) { return { type: e.type, hp: Math.round(e.hp), dead: !!e.dead, x: Math.round(e.x) }; }),
+          hp: st.p.hp, face: st.p.face, combo: st.p.combo, pX: Math.round(st.p.x), pWalk: st.p.walk,
+          enemies: st.enemies.map(function (e) { return { type: e.type, hp: Math.round(e.hp), dead: !!e.dead, x: Math.round(e.x), state: e.state, face: e.face }; }),
+          enemiesDetail: st.enemies.map(function (e) { return { type: e.type, state: e.state, face: e.face, x: Math.round(e.x) }; }),
+          bossState: st.boss ? st.boss.state : null, bossX: st.boss ? Math.round(st.boss.x) : null,
+          bossFace: st.boss ? st.boss.face : null, bossHp: st.boss ? Math.round(st.boss.hp) : null,
           stage: st.stage, gameOver: st.gameOver
         };
       },
       _forceHit: function () { if (st && !st.gameOver) hurtPlayer(8, st.p.x + 26); },
       _spawnAt: function (type, x) { if (st) spawn(type || 'punk', x == null ? st.p.x + 40 : x); },
-      _clearEnemies: function () { if (st) st.enemies.length = 0; }
+      _clearEnemies: function () { if (st) st.enemies.length = 0; },
+      _place: function (x) { if (!st) return; st.p.x = x; st.cam = Math.max(0, Math.min(WORLD - W, x - 130)); },
+      _bossTo: function (x) { if (!st) return; if (!st.boss) spawnBoss(); st.boss.x = x == null ? st.p.x + 90 : x; st.boss.state = 'idle'; st.boss.cool = 9; },
+      _debugEnemy: function (i, state, prog) {
+        if (!st || !st.enemies[i]) return;
+        var e = st.enemies[i];
+        prog = prog == null ? 0.5 : prog;
+        if (state === 'wind') {
+          e.windMax = e.windMax || 0.3;
+          e.state = 'wind'; e.wind = (1 - prog) * e.windMax;
+        } else if (state === 'attack') {
+          e.state = 'attack'; e.atk = (1 - prog) * 0.16; e.punched = true;
+        } else { e.state = state || 'idle'; }
+      },
+      _debugBoss: function (state, prog) {
+        if (!st || !st.boss) return;
+        var b = st.boss; prog = prog == null ? 0.5 : prog;
+        if (state === 'wind') { b.state = 'wind'; b.windMax = b.windMax || 0.4; b.wind = (1 - prog) * b.windMax; }
+        else if (state === 'attack') { b.state = 'attack'; b.atk = (1 - prog) * 0.2; b.punched = true; }
+        else { b.state = state || 'idle'; }
+      }
     };
   }
 

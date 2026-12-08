@@ -55,6 +55,21 @@
    "w": 24,
    "h": 46
   },
+  "hero_walk2": {
+   "file": "assets/art/hero_walk2.png",
+   "w": 24,
+   "h": 46
+  },
+  "hero_walk3": {
+   "file": "assets/art/hero_walk3.png",
+   "w": 24,
+   "h": 46
+  },
+  "hero_walk4": {
+   "file": "assets/art/hero_walk4.png",
+   "w": 24,
+   "h": 46
+  },
   "hero_punch": {
    "file": "assets/art/hero_punch.png",
    "w": 43,

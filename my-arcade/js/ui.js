@@ -130,7 +130,7 @@
     var door = $('intro-door-img');
     if (door && w.ArcadeAssets) {
       var m = w.ArcadeAssets.manifest.bg.intro_door;
-      if (m) door.style.backgroundImage = 'url(' + w.ArcadeAssets.root() + m.file + '?v=20261209c)';
+      if (m) door.style.backgroundImage = 'url(' + w.ArcadeAssets.root() + m.file + '?v=20261209d)';
     }
     el.hidden = false;
     el.classList.add('is-door');

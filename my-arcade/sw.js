@@ -1,7 +1,7 @@
 /* MY ARCADE — service worker
    네트워크 우선 + 캐시 폴백. 새 배포는 버전이 바뀌면 이전 캐시를 지우고
    곧바로 새 파일을 받아 쓴다 (index.html의 ?v= 쿼리와 함께 동작). */
-var V = 'arcade-v20261209c';
+var V = 'arcade-v20261209d';
 var CORE = [
   './',
   './index.html',

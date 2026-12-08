@@ -127,8 +127,22 @@
     var s = SPR[name];
     return s ? { w: s.map[0].length, h: s.map.length } : { w: 0, h: 0 };
   }
+  /* 캐릭터 기본 그림이 어느 쪽을 보고 그려졌는가 (+1 오른쪽 / -1 왼쪽).
+     호출하는 쪽은 언제나 face=+1(오른쪽) / -1(왼쪽)만 넘기고, 여기서 뒤집는다. */
+  var BASE_FACE = {
+    hero: 1, hero_idle: 1, hero_walk: 1, hero_punch: 1,
+    punk: -1, knife: -1, brute: -1, boss: -1, street_boss: -1
+  };
+  var WALK_STEP = Math.PI / 2;   /* 걷기 4프레임 한 칸 */
+
   /* 상태 이름 → PNG 파일 접미사 (히어로만 상태별 그림이 있다) */
-  function stateKey(name, state) {
+  function stateKey(name, state, phase) {
+    /* 걷기: hero_walk + hero_walk2~4 를 위상에 맞춰 돌려 쓴다 */
+    if (name === 'hero' && state === 'walk') {
+      var f = Math.floor((phase || 0) / WALK_STEP) % 4;
+      if (f > 0 && pngOf(name + '_walk' + (f + 1))) return name + '_walk' + (f + 1);
+      if (pngOf(name + '_walk')) return name + '_walk';
+    }
     var alt = state === 'attack' ? 'punch' : state;
     if (pngOf(name + '_' + alt)) return name + '_' + alt;
     if (pngOf(name + '_idle')) return name + '_idle';
@@ -552,17 +566,23 @@
     o = o || {};
     var scale = o.scale || 1, face = o.face === -1 ? -1 : 1;
     var st = o.state || 'idle', ph = o.phase || 0;
-    var key = stateKey(name, st);
+    var key = stateKey(name, st, ph);
     var png = !!pngOf(key);
     var size = sprSize(key);
-    var bob = st === 'walk' ? Math.round(Math.sin(ph) * 1.5) : 0;
+    /* 기본 그림이 향한 쪽과 반대를 그려야 하면 뒤집는다 */
+    var flip = face !== (png ? (BASE_FACE[name] || 1) : 1);
+    /* 걷기 프레임은 발걸음 바운스가 그림에 들어 있어 따로 흔들지 않는다 */
+    var walkFrame = st === 'walk' && key.indexOf(name + '_walk') === 0 && key !== name + '_walk' ? 2 : 0;
+    var bob = st === 'walk' && !walkFrame ? Math.round(Math.sin(ph) * 1.5) : 0;
     var lean = st === 'attack' ? 2 * face : 0;
     var cy = y + bob;
     ctx.save();
-    /* 바닥 그림자 */
+    /* 바닥 그림자 — 걸음에 맞춰 폭과 진하기가 살짝 바뀐다 */
     if (o.shadow !== false) {
-      ctx.globalAlpha = 0.32;
-      ell(ctx, x, y, size.w * scale * 0.36, Math.max(2, scale * 2), '#000');
+      var shPhase = st === 'walk' ? Math.sin(ph) : 0;
+      var sw = size.w * scale * 0.36 * (1 + shPhase * 0.06) * (o.shadowW || 1);
+      ctx.globalAlpha = 0.32 * (o.shadowA || 1);
+      ell(ctx, x, y, sw, Math.max(2, scale * 2), '#000');
       ctx.globalAlpha = 1;
     }
     /* 공격 팔: 코드 스프라이트일 때만 스프라이트 앞에 덧그린다 */
@@ -575,16 +595,16 @@
       ctx.fillRect(face > 0 ? x + (size.w - 6 + reach - 2) * scale : x - (reach + 2) * scale,
         cy - 18 * scale, 3 * scale, 9 * scale);
     }
-    if (st === 'wind') {
-      ctx.globalAlpha = 0.5 + 0.3 * Math.sin(ph * 12);
-      ctx.fillStyle = o.windColor || '#ffd060';
-      ctx.fillRect(x - size.w * scale * 0.4 + lean, cy - (size.h + 4) * scale, 2 * scale, 3 * scale);
+    sprite(ctx, key, x - size.w * scale / 2 + lean, cy - size.h * scale + scale, scale, flip, !!o.white);
+    if (o.glow) {
+      /* 예비동작: 실루엣이 은은하게 빛난다 */
+      ctx.globalAlpha = o.glow;
+      sprite(ctx, key, x - size.w * scale / 2 + lean, cy - size.h * scale + scale, scale, flip, true);
       ctx.globalAlpha = 1;
     }
-    sprite(ctx, key, x - size.w * scale / 2 + lean, cy - size.h * scale + scale, scale, face === -1, !!o.white);
     if (o.flash) {
       ctx.globalAlpha = 0.85;
-      sprite(ctx, key, x - size.w * scale / 2 + lean, cy - size.h * scale + scale, scale, face === -1, true);
+      sprite(ctx, key, x - size.w * scale / 2 + lean, cy - size.h * scale + scale, scale, flip, true);
       ctx.globalAlpha = 1;
     }
     /* 피격 시 붉은 틴트 */
