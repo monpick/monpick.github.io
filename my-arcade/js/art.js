@@ -944,8 +944,8 @@
       }
       ctx.strokeStyle = rgba(a, 0.4); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(x + 1, y + 58); ctx.lineTo(x + ww - 2, y + 78); ctx.lineTo(x + 2, y + 100); ctx.stroke();
-      ctx.strokeStyle = rgba(b, 0.5);
-      ctx.beginPath(); ctx.ellipse(rx, y + hh - 20, ww * 0.55, 4, 0.2, 0, 7); ctx.stroke();
+      ctx.strokeStyle = rgba(b, 0.3);
+      ctx.beginPath(); ctx.ellipse(rx, y + hh - 20, ww * 0.34, 3, 0.2, 0, 7); ctx.stroke();
       /* 작은 별 (측면 하단) */
       r(ctx, rx - 1, y + hh - 34, 1, 3, rgba(b, 0.8));
       r(ctx, rx - 2, y + hh - 33, 3, 1, rgba(b, 0.8));
