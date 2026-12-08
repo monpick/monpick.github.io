@@ -778,38 +778,42 @@
 
     FIGHTING: function (ctx, t) {
       var W = 160, H = 120;
-      r(ctx, 0, 0, W, H, '#0c080a');
-      /* 도장 배경 — 거리와 완전히 다른 실내 */
-      var g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#1c0c10'); g.addColorStop(0.6, '#2a1414'); g.addColorStop(1, '#140a0a');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      /* 벽 패널 */
-      for (var p = 0; p < 8; p++) { r(ctx, p * 20, 0, 1, 84, '#3a1a1c'); r(ctx, p * 20 + 1, 0, 19, 1, '#2a1012'); }
-      /* 관중석 */
-      r(ctx, 0, 58, W, 26, '#22101a');
-      for (var c = 0; c < 18; c++) {
-        var cx = c * 9 + 2, cy = 62 + (c % 3) * 4;
-        r(ctx, cx, cy, 6, 7, c % 2 ? '#2e1420' : '#3a1a24');
-        r(ctx, cx + 2, cy + 1, 3, 3, '#4a2a30');
+      /* 노을 진 옥상 — 아이언 피스트의 무대와 같은 하늘 */
+      var bands = ['#25123c', '#33144a', '#4a1852', '#6c2154', '#8f2f52', '#b6444c', '#d2624a', '#e88a4c'];
+      for (var i = 0; i < bands.length; i++) {
+        ctx.fillStyle = bands[i];
+        ctx.fillRect(0, i * 12, W, 12);
       }
-      /* 링 로프 */
-      for (var lr = 0; lr < 3; lr++) { r(ctx, 0, 86 + lr * 4, W, 1, lr === 1 ? '#c89040' : '#8a5a28'); }
-      r(ctx, 0, 96, W, 24, '#3a2020');
-      /* 관중석 조명 */
-      var lg = ctx.createRadialGradient(80, 20, 8, 80, 60, 90);
-      lg.addColorStop(0, 'rgba(255,200,120,.16)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+      /* 해 */
+      ctx.fillStyle = '#ffd36b';
+      for (var sy = 0; sy < 34; sy += 3) {
+        var half = Math.sqrt(Math.max(0, 18 * 18 - (sy - 17) * (sy - 17)));
+        if (sy % 6 < 4) ctx.fillRect(80 - half, 40 + sy, half * 2, 3);
+      }
+      /* 원경 스카이라인 */
+      for (var b = 0; b < 10; b++) {
+        var bh = 12 + (b * 13) % 22, bx = b * 17 - 4;
+        ctx.fillStyle = b % 2 ? '#1c1030' : '#241436';
+        ctx.fillRect(bx, 72 - bh, 15, bh);
+        for (var wy = 0; wy < 4; wy++) if ((b + wy) % 3 === 0) ctx.fillRect(bx + 3 + (wy % 2) * 6, 74 - bh + wy * 5, 1, 2);
+      }
+      /* 옥상 바닥과 난간 */
+      ctx.fillStyle = '#2a1830'; ctx.fillRect(0, 72, W, 10);
+      ctx.fillStyle = '#3a2340'; ctx.fillRect(0, 72, W, 2);
+      ctx.fillStyle = '#1a0f22'; ctx.fillRect(0, 82, W, 38);
+      for (var rg = 0; rg < 9; rg++) ctx.fillRect(rg * 18, 60, 2, 12);
+      ctx.fillRect(0, 58, W, 2);
+      /* 관중 대신 네온 간판 */
+      ctx.fillStyle = '#120a1e'; ctx.fillRect(96, 66, 46, 10);
+      ctx.fillStyle = '#ffd36b'; ctx.font = '7px "GalmuriMono11", monospace'; ctx.textAlign = 'center';
+      ctx.globalAlpha = 0.8 + 0.2 * Math.sin(t * 3);
+      ctx.fillText('199X', 119, 74); ctx.globalAlpha = 1;
       /* 무술가 둘 — 거리 캐릭터와 실루엣부터 다르다 */
-      actor(ctx, 'karateka', 62 + Math.sin(t * 1.1) * 3, 100, { scale: 1, face: 1, state: (t * 1.6 | 0) % 4 === 0 ? 'attack' : 'idle', phase: t * 6, shadow: false });
-      actor(ctx, 'rival', 100 - Math.sin(t * 1.1) * 3, 100, { scale: 1, face: -1, state: 'idle', phase: t * 6 + 1, shadow: false });
-      /* 타격 */
+      actor(ctx, 'karateka', 66 + Math.sin(t * 1.1) * 2, 100, { scale: 1, face: 1, state: (t * 1.6 | 0) % 4 === 0 ? 'attack' : 'idle', phase: t * 6, shadow: false });
+      actor(ctx, 'rival', 100 - Math.sin(t * 1.1) * 2, 100, { scale: 1, face: -1, state: 'idle', phase: t * 6 + 1, shadow: false });
       if ((t * 2 | 0) % 3 === 0) { ctx.globalAlpha = 0.85; r(ctx, 74, 66, 8, 2, '#fff0c0'); r(ctx, 79, 63, 4, 3, '#ffd060'); ctx.globalAlpha = 1; }
-      /* 현수막 */
-      r(ctx, 40, 6, 80, 10, '#5a1a18'); r(ctx, 42, 8, 76, 6, '#7a2a20');
-      ctx.fillStyle = '#ffd88a'; ctx.font = '7px "GalmuriMono11", monospace'; ctx.textAlign = 'center';
-      ctx.fillText('199X', 80, 13);
-      ctx.globalAlpha = 0.16;
-      for (var sy = 0; sy < H; sy += 2) r(ctx, 0, sy, W, 1, '#000');
+      ctx.globalAlpha = 0.14;
+      for (var sy2 = 0; sy2 < H; sy2 += 2) r(ctx, 0, sy2, W, 1, '#000');
       ctx.globalAlpha = 1;
     },
 
@@ -1068,18 +1072,19 @@
     /* 화면 */
     var sx = 17, sy = 35, sw = 78, sh = 58;
     r(ctx, sx, sy, sw, sh, pal.screen);
+    /* 점검 중인 기계도 화면에 무슨 게임인지 흐릿하게 남긴다 */
+    scene(ctx, id === 'shooting' ? 'SHOOTING' : id === 'puzzle' ? 'PUZZLE' : id === 'action' ? 'ACTION' : id === 'fighting' ? 'FIGHTING' : id === 'racing' ? 'RACING' : 'CLASSIC', t, sx, sy, sw, sh);
     if (opt.off) {
-      r(ctx, sx, sy, sw, sh, '#050607');
-      ctx.globalAlpha = 0.10;
-      for (var n = 0; n < 40; n++) r(ctx, sx + (n * 17) % sw, sy + (n * 23) % sh, 1, 1, '#8aa0a8');
-      ctx.globalAlpha = 1;
-    } else {
-      scene(ctx, id === 'shooting' ? 'SHOOTING' : id === 'puzzle' ? 'PUZZLE' : id === 'action' ? 'ACTION' : id === 'fighting' ? 'FIGHTING' : id === 'racing' ? 'RACING' : 'CLASSIC', t, sx, sy, sw, sh);
-      /* 주사선 */
-      ctx.globalAlpha = 0.16;
-      for (var sc = sy; sc < sy + sh; sc += 2) r(ctx, sx, sc, sw, 1, '#000');
+      ctx.globalAlpha = 0.44;
+      r(ctx, sx, sy, sw, sh, '#050608');
+      ctx.globalAlpha = 0.08;
+      for (var n = 0; n < 26; n++) r(ctx, sx + (n * 17) % sw, sy + (n * 23) % sh, 1, 1, '#8aa0a8');
       ctx.globalAlpha = 1;
     }
+    /* 주사선 */
+    ctx.globalAlpha = 0.16;
+    for (var sc = sy; sc < sy + sh; sc += 2) r(ctx, sx, sc, sw, 1, '#000');
+    ctx.globalAlpha = 1;
     /* 곡면 반사 (CRT 유리) */
     ctx.globalAlpha = 0.055;
     poly(ctx, [[sx + 3, sy], [sx + 22, sy], [sx + 10, sy + sh], [sx - 3, sy + sh]], '#cfefff');

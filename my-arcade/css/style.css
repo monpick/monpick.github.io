@@ -1027,7 +1027,7 @@ a { color: var(--amber2); }
 .cab-off {
   position: absolute; left: 15.5%; right: 15.5%; top: 21.5%; height: 29%;
   display: grid; place-items: center; align-content: center; gap: 2px;
-  background: rgba(3,5,4,.72); border: 1px solid rgba(120,130,110,.22);
+  background: rgba(3,5,4,.28); border: 1px solid rgba(120,130,110,.22);
   text-align: center; padding: 2px; pointer-events: none;
 }
 .cab-off b {
@@ -1043,7 +1043,7 @@ a { color: var(--amber2); }
 .cab-best { font-family: var(--mono); font-size: 11px; color: #e8e0c8; white-space: nowrap; letter-spacing: 0; display: inline-flex; align-items: baseline; gap: 3px; }
 .cab-best em { font-style: normal; font-size: 9px; letter-spacing: .08em; color: #a8b096; }
 .cab-best.is-empty { color: #7e8470; }
-.cab.is-off .cab-art { filter: grayscale(.45) brightness(.78); }
+.cab.is-off .cab-art { filter: grayscale(.12) brightness(.94); }
 .cab.is-rare .cab-art { filter: drop-shadow(0 0 8px rgba(240,190,90,.35)); }
 .cab.is-legend .cab-art { filter: drop-shadow(0 0 10px rgba(255,220,120,.45)); }
 @media (min-width: 760px) {
