@@ -134,8 +134,8 @@
     var after = levelInfo().lv, unlocked = [];
     if (after > before) {
       unlocked = refreshUnlocks();
-      st.coins = clamp(st.coins + 3 * (after - before), 0, 99);
-      st.tickets += 2 * (after - before);
+      st.coins = clamp(st.coins + 1 * (after - before), 0, 99);
+      st.tickets += 1 * (after - before);
       saveSoon();
     } else saveSoon();
     return { leveled: after > before, from: before, to: after, unlocked: unlocked, level: levelInfo() };
@@ -256,9 +256,9 @@
     st.history.unshift({ game: run.game, score: run.score || 0, date: todayKey(), ts: Date.now(), continues: run.continues || 0 });
     if (st.history.length > 24) st.history.length = 24;
 
-    var tickets = Math.max(run.score >= 1200 ? 1 : 0, Math.floor((run.score || 0) / 1800)) + (run.bossKills || 0) * 2;
+    var tickets = Math.min(3, Math.max(run.score >= 1500 ? 1 : 0, Math.floor((run.score || 0) / 2200)) + (run.bossKills || 0));
     if (tickets) addTickets(tickets);
-    var xp = 10 + Math.min(140, Math.floor((run.score || 0) / 350)) + (run.bossKills || 0) * 8;
+    var xp = 8 + Math.min(90, Math.floor((run.score || 0) / 500)) + (run.bossKills || 0) * 5;
     var lvl = addXp(xp);
     saveSoon();
     return { isBest: isBest, prevBest: prevBest, tickets: tickets, xp: xp, level: lvl };
@@ -288,7 +288,7 @@
     st.stats.streak = streak;
     st.stats.lastFree = tk;
     st.daily.freeClaim = true;
-    var amount = 5 + Math.min(3, streak - 1);
+    var amount = 3 + Math.min(2, streak - 1);
     addCoins(amount);
     st.daily.freeClaimAt = Date.now();
     saveSoon();

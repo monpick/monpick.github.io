@@ -22,9 +22,11 @@
     x: 0, y: 0, sx: 0, sy: 0, lx: 0, ly: 0,
     t0: 0, moved: 0
   };
-  var acc = { dx: 0, dy: 0, hx: 0, hy: 0, cells: 0 };
+  var acc = { dx: 0, dy: 0, hx: 0, hy: 0, cells: 0, drop: 0, vdy: 0 };
   var tapPending = null;
   var softDown = false;
+  var flickPending = false;
+  var DROP_STEP = 28;          /* 아래로 28px당 한 칸 — 손가락이 내려온 만큼만 */
 
   var joy = { active: false, bx: 0, by: 0, kx: 0, ky: 0, ax: 0, ay: 0, dx: 0, dy: 0 };
 
@@ -45,8 +47,8 @@
     ptr.id = e.pointerId; ptr.active = true;
     ptr.x = ptr.sx = ptr.lx = p.x; ptr.y = ptr.sy = ptr.ly = p.y;
     ptr.t0 = performance.now(); ptr.moved = 0;
-    acc.dx = acc.dy = acc.hx = acc.hy = 0; acc.cells = 0;
-    softDown = false;
+    acc.dx = acc.dy = acc.hx = acc.hy = 0; acc.cells = 0; acc.drop = 0; acc.vdy = 0;
+    softDown = false; flickPending = false;
     if (MODE === 'joystick' && p.x < 250) {
       joy.active = true; joy.bx = p.x; joy.by = p.y; joy.kx = p.x; joy.ky = p.y;
       joy.ax = 0; joy.ay = 0; joy.dx = 0; joy.dy = 0;
@@ -88,15 +90,28 @@
       var STEP = 22;
       while (acc.hx >= STEP) { acc.cells += 1; acc.hx -= STEP; }
       while (acc.hx <= -STEP) { acc.cells -= 1; acc.hx += STEP; }
-      softDown = (p.y - ptr.sy) > 16;
+      /* 아래로 내려온 거리만큼만 한 칸씩 — 12px는 손떨림 여유 */
+      if (p.y - ptr.sy > 12) {
+        acc.vdy += dy > 0 ? dy : 0;
+        while (acc.vdy >= DROP_STEP) { acc.drop += 1; acc.vdy -= DROP_STEP; }
+      }
+      softDown = false;
     }
   }
 
   function up(e) {
     if (!ptr.active || (e && e.pointerId !== ptr.id)) return;
-    var quick = performance.now() - ptr.t0 < 320;
+    var now = performance.now(), dur = now - ptr.t0;
+    var quick = dur < 320;
     if (quick && ptr.moved < 12 && !(MODE === 'swipe' && acc.cells !== 0)) {
       tapPending = { x: ptr.sx, y: ptr.sy };
+    }
+    /* 의도적인 빠른 아래 플릭만 하드드롭 (충분한 거리 + 수직 우세 + 빠른 속도) */
+    if (MODE === 'swipe') {
+      var tdy = ptr.y - ptr.sy, tdx = Math.abs(ptr.x - ptr.sx);
+      if (dur < 240 && tdy > 150 && tdy > tdx * 2.2 && tdy / Math.max(1, dur) > 0.85) {
+        flickPending = true;
+      }
     }
     ptr.active = false; ptr.id = null;
     joy.active = false; joy.ax = joy.ay = 0; joy.dx = joy.dy = 0;
@@ -190,11 +205,13 @@
         x: ptr.x, y: ptr.y, sx: ptr.sx, sy: ptr.sy,
         dx: acc.dx * SENS, dy: acc.dy * SENS,
         cells: acc.cells,
-        soft: softDown || MODE === 'swipe' && (ptr.y - ptr.sy) > 16,
+        drop: acc.drop,
+        hard: flickPending,
+        soft: softDown,
         tap: tapPending,
         joy: { active: joy.active, bx: joy.bx, by: joy.by, kx: joy.kx, ky: joy.ky, ax: joy.ax, ay: joy.ay }
       };
-      acc.dx = 0; acc.dy = 0; acc.cells = 0; tapPending = null;
+      acc.dx = 0; acc.dy = 0; acc.cells = 0; acc.drop = 0; tapPending = null; flickPending = false;
       return o;
     },
     peek: function () { return { tap: tapPending, dx: acc.dx, dy: acc.dy, cells: acc.cells }; },
@@ -204,8 +221,8 @@
 
     reset: function () {
       cancel();
-      acc.dx = acc.dy = acc.hx = acc.hy = 0; acc.cells = 0;
-      tapPending = null;
+      acc.dx = acc.dy = acc.hx = acc.hy = 0; acc.cells = 0; acc.drop = 0; acc.vdy = 0;
+      tapPending = null; flickPending = false;
       for (var k in press) press[k] = false;
       keys = { left: false, right: false, up: false, down: false, a: false, b: false, c: false };
       btn = { a: false, b: false, c: false };

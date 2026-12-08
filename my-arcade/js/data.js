@@ -24,7 +24,7 @@
       since: '1993', players: 3, state: 'open',
       cab: '#d8c9a1', cabDark: '#8d7c58', accent: '#58c47a',
       line: '같은 색 네 개를 붙이면 터진다. 연쇄가 점수.',
-      how: '좌우로 밀어 이동, 화면을 톡 쳐서 회전, 아래로 밀면 소프트드롭. A 하드드롭 · B 홀드 · C 일시정지.',
+      how: '좌우로 밀어 이동, 화면을 톡 쳐서 회전, 아래로 민 만큼 소프트드롭. A·C 하드드롭 · B 홀드 · C 길게 일시정지.',
       secrets: ['한 번에 다섯 개를 터트리면 다음 블록이 반짝인다.', '연쇄 5콤보에서 남은 시간이 3초 늘어난다.'],
       tips: ['바닥을 평평하게 두면 4연쇄가 쉽다.', '위험할 때는 세로로 한 줄만 지워 숨을 고른다.']
     },
@@ -130,14 +130,14 @@
   ];
 
   var MISSIONS = [
-    { id: 'm-play3', need: 3, label: '게임 3판 하기', reward: { coins: 2, tickets: 1 } },
+    { id: 'm-play3', need: 3, label: '게임 3판 하기', reward: { coins: 1, tickets: 1 } },
     { id: 'm-score10000', need: 10000, label: '한 판에 10,000점 넘기기', reward: { coins: 2, tickets: 1 } },
-    { id: 'm-score20000', need: 20000, label: '한 판에 20,000점 넘기기', reward: { coins: 3, tickets: 2 } },
-    { id: 'm-combo8', need: 8, label: '연쇄 8콤보 만들기', reward: { coins: 2, tickets: 1 } },
-    { id: 'm-nocontinue', need: 1, label: '컨티뉴 없이 한 판 끝내기', reward: { coins: 2, tickets: 1 } },
-    { id: 'm-boss', need: 1, label: '보스 한 번 쓰러뜨리기', reward: { coins: 3, tickets: 2 } },
-    { id: 'm-twogames', need: 2, label: '서로 다른 게임 2종 해 보기', reward: { coins: 2, tickets: 1 } },
-    { id: 'm-tickets5', need: 5, label: '티켓 5장 모으기', reward: { coins: 2, tickets: 1 } },
+    { id: 'm-score20000', need: 20000, label: '한 판에 20,000점 넘기기', reward: { coins: 2, tickets: 1 } },
+    { id: 'm-combo8', need: 8, label: '연쇄 8콤보 만들기', reward: { coins: 1, tickets: 1 } },
+    { id: 'm-nocontinue', need: 1, label: '컨티뉴 없이 한 판 끝내기', reward: { coins: 1, tickets: 1 } },
+    { id: 'm-boss', need: 1, label: '보스 한 번 쓰러뜨리기', reward: { coins: 2, tickets: 1 } },
+    { id: 'm-twogames', need: 2, label: '서로 다른 게임 2종 해 보기', reward: { coins: 1, tickets: 1 } },
+    { id: 'm-tickets5', need: 5, label: '티켓 5장 모으기', reward: { coins: 1, tickets: 1 } },
     { id: 'm-score5000', need: 5000, label: '한 판에 5,000점 넘기기', reward: { coins: 1, tickets: 1 } },
     { id: 'm-cabinet', need: 1, label: '가구 하나 배치하기', reward: { coins: 1, tickets: 1 } }
   ];
@@ -231,7 +231,7 @@
   ];
 
   var TIPS = [
-    '동전은 30분마다 하나씩 저절로 채워집니다. 0개가 되어도 막히지 않아요.',
+    '동전은 30분마다 하나씩 저절로 채워집니다. 0개면 충전되거나 출석으로 받은 뒤 시작하세요.',
     '컨티뉴는 9초. 화면을 톡톡 치면 숫자가 빨라집니다.',
     '이니셜을 넣으면 기계마다 TOP 5에 남습니다. 앱을 껐다 켜도 그대로예요.',
     '꾸미기 상점은 이 오락실을 키우는 본체입니다. 티켓은 판을 끝내야 쌓입니다.',

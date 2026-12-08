@@ -130,7 +130,7 @@
     var door = $('intro-door-img');
     if (door && w.ArcadeAssets) {
       var m = w.ArcadeAssets.manifest.bg.intro_door;
-      if (m) door.style.backgroundImage = 'url(' + w.ArcadeAssets.root() + m.file + '?v=20261209d)';
+      if (m) door.style.backgroundImage = 'url(' + w.ArcadeAssets.root() + m.file + '?v=20261209e)';
     }
     el.hidden = false;
     el.classList.add('is-door');
@@ -294,7 +294,7 @@
     var placeCount = Object.keys(st.placed).length;
     $('room-note').textContent = '장식 ' + placeCount + '개 · ' + (placeCount ? '단골이 하나둘 늘었다' : '벽이 비어 있다');
     var changer = $('changer-note');
-    if (changer) changer.textContent = st.daily.freeClaim ? '오늘은 받았어요' : '오늘 몫 5개';
+    if (changer) changer.textContent = st.daily.freeClaim ? '오늘은 받았어요' : '오늘 몫 3개~';
     var tip = D.TIPS[Math.floor(Date.now() / 86400000) % D.TIPS.length];
     $('tip-text').textContent = tip;
 
@@ -310,7 +310,7 @@
 
     /* 희귀 기기 첫 등장 알림 */
     var first = S.markRareSeen();
-    if (first) setTimeout(function () { UI.toast('희귀 기기 <b>' + esc(first.title) + '</b>이(가) 창고에서 나왔습니다', 'good'); }, 500);
+    if (first) setTimeout(function () { UI.toast('희귀 기기 등장 — <b>' + esc(first.title) + '</b>, 창고에서 나왔습니다', 'good'); }, 500);
   };
 
   UI.renderRoomMini = function () {
@@ -466,7 +466,7 @@
       '<div class="cd-stat"><span>티켓</span><b>' + st.tickets + '</b></div></div>' +
       '<p class="sound-note">다음 자동 충전까지 약 ' + mins + '분</p>' +
       '<div class="cd-btns">' +
-      '<button type="button" class="btn btn-primary" data-free ' + (st.daily.freeClaim ? 'disabled' : '') + '>' + (st.daily.freeClaim ? '오늘 몫은 받았습니다' : '출석 동전 5개 받기') + '</button>' +
+      '<button type="button" class="btn btn-primary" data-free ' + (st.daily.freeClaim ? 'disabled' : '') + '>' + (st.daily.freeClaim ? '오늘 몫은 받았습니다' : '오늘 출석 동전 받기') + '</button>' +
       '<button type="button" class="btn" data-ad>광고 보고 동전 3개</button>' +
       '<button type="button" class="btn btn-ghost" data-sheet-close>닫기</button>' +
       '</div><p class="ov-note" style="margin-top:8px">동전으로 점수를 사는 건 없습니다. 동전은 판을 시작하는 데만 씁니다.</p></div>';
@@ -526,7 +526,7 @@
         var r = S.exchange(b.getAttribute('data-prize'));
         if (r.ok) {
           if (w.ArcadeAudio) w.ArcadeAudio.play('levelup');
-          UI.toast('<b>' + esc(r.item.name) + '</b>을(를) 받았습니다', 'good');
+          UI.toast('<b>' + esc(r.item.name) + '</b> 획득', 'good');
           UI.refreshAll(); UI.openPrize();
         } else UI.toast(r.reason, 'bad');
       });
@@ -571,7 +571,7 @@
       list.querySelectorAll('[data-prize]').forEach(function (b) {
         b.addEventListener('click', function () {
           var r = S.exchange(b.getAttribute('data-prize'));
-          if (r.ok) { if (w.ArcadeAudio) w.ArcadeAudio.play('levelup'); UI.toast('<b>' + esc(r.item.name) + '</b>을(를) 받았습니다', 'good'); UI.refreshAll(); }
+          if (r.ok) { if (w.ArcadeAudio) w.ArcadeAudio.play('levelup'); UI.toast('<b>' + esc(r.item.name) + '</b> 획득', 'good'); UI.refreshAll(); }
           else UI.toast(r.reason, 'bad');
         });
       });
@@ -648,7 +648,7 @@
         var r = S.buy(b.getAttribute('data-buy'));
         if (r.ok) {
           if (w.ArcadeAudio) w.ArcadeAudio.play('ticket');
-          UI.toast('<b>' + esc(r.item.name) + '</b>을(를) 샀어요. 이제 놓을 수 있습니다.', 'good');
+          UI.toast('<b>' + esc(r.item.name) + '</b> 샀어요. 이제 놓을 수 있습니다.', 'good');
           selectedDecor = r.item.id;
           UI.refreshAll();
         } else UI.toast(r.reason, 'bad');
@@ -715,7 +715,7 @@
     if (st.placed[hit]) {
       var id = st.placed[hit];
       UI.openSheet('<div style="font-family:var(--tiny);font-size:11px;line-height:1.7;color:var(--ink2)">' +
-        '<b style="color:var(--amber2)">' + esc(itemName(id)) + '</b>이(가) 이 자리에 있습니다.</div>' +
+        '<b style="color:var(--amber2)">' + esc(itemName(id)) + '</b> — 이 자리에 있습니다.</div>' +
         '<div class="cd-btns"><button class="btn" data-swap>다른 물건으로 바꾸기</button>' +
         '<button class="btn btn-ghost" data-remove>치우기</button></div>', '자리');
       el.sheet.querySelector('[data-swap]').addEventListener('click', function () {
@@ -780,7 +780,7 @@
       list.appendChild(div);
     });
     $('mission-count').textContent = daily.claimed.length + ' / ' + daily.missions.length;
-    $('mission-note').textContent = S.allMissionsClaimed() ? '오늘 미션은 다 했습니다' : '셋 다 받으면 보너스 동전 3개';
+    $('mission-note').textContent = S.allMissionsClaimed() ? '오늘 미션은 다 했습니다' : '셋 다 받으면 보너스 동전 2개';
     var bonusBtn = $('mission-bonus');
     var allDone = daily.missions.length > 0 && daily.missions.every(function (m) { return S.missionDone(m); });
     bonusBtn.disabled = !allDone || daily.bonusClaimed;
@@ -811,9 +811,9 @@
     var st = S.get(), daily = st.daily;
     var allDone = daily.missions.length > 0 && daily.missions.every(function (m) { return S.missionDone(m); });
     if (daily.bonusClaimed || !allDone) return;
-    daily.bonusClaimed = true; S.addCoins(3); S.saveSoon();
+    daily.bonusClaimed = true; S.addCoins(2); S.saveSoon();
     if (w.ArcadeAudio) w.ArcadeAudio.play('levelup');
-    UI.toast('보너스 동전 3개를 받았어요', 'good');
+    UI.toast('보너스 동전 2개를 받았어요', 'good');
     UI.refreshAll();
   };
 

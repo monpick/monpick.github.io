@@ -20,7 +20,7 @@
     return '';
   }
   var ROOT = base();
-  var VER = '?v=20261209d';
+  var VER = '?v=20261209e';
 
   function loadOne(key, src) {
     return new Promise(function (res) {

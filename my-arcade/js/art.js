@@ -603,7 +603,7 @@
       ctx.globalAlpha = 1;
     }
     if (o.flash) {
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = 0.35;
       sprite(ctx, key, x - size.w * scale / 2 + lean, cy - size.h * scale + scale, scale, flip, true);
       ctx.globalAlpha = 1;
     }

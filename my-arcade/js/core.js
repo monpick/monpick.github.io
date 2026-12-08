@@ -5,13 +5,14 @@
 
   var D = w.ARCADE_DATA, S = w.ArcadeStore, UI = w.ArcadeUI, Audio = w.ArcadeAudio, Input = w.ArcadeInput;
   var FILES = ['shooting', 'action', 'puzzle'];   // 1차 가동 3대만 싣는다 (나머지는 창고)
+  var V = '20261209e';                            // 게임 스크립트 캐시 무효화
   var session = null;
   var audioReady = false;
   var lastTs = 0;
 
   var PROFILE = {
     shooting: { mode: 'drag', labels: ['폭탄', '집중', '일시정지'], hint: '끌어서 이동\n닿아 있으면 연사' },
-    puzzle: { mode: 'swipe', labels: ['하드드롭', '홀드', '일시정지'], hint: '밀어서 이동\n톡 쳐서 회전' },
+    puzzle: { mode: 'swipe', labels: ['하드드롭', '홀드', '내리기'], hint: '밀어서 이동\n톡 쳐서 회전\nC 길게 = 일시정지' },
     action: { mode: 'joystick', labels: ['공격', '점프', '회피'], hint: '왼쪽 아래를 누르면\n스틱이 생깁니다' }
   };
 
@@ -21,7 +22,7 @@
       return new Promise(function (resolve) {
         function inject() {
           var s = document.createElement('script');
-          s.src = 'js/games/' + name + '.js';
+          s.src = 'js/games/' + name + '.js?v=' + V;
           s.async = false;
           s.onload = resolve; s.onerror = resolve;
           document.head.appendChild(s);
@@ -153,7 +154,7 @@
       },
       hit: function (k) { return session && session.demo ? false : Input.hit(k); },
       touch: function () {
-        if (session && session.demo) return { active: false, x: 0, y: 0, sx: 0, sy: 0, dx: 0, dy: 0, cells: 0, soft: false, tap: null, joy: { active: false, ax: 0, ay: 0, bx: 0, by: 0, kx: 0, ky: 0 } };
+        if (session && session.demo) return { active: false, x: 0, y: 0, sx: 0, sy: 0, dx: 0, dy: 0, cells: 0, drop: 0, hard: false, soft: false, tap: null, joy: { active: false, ax: 0, ay: 0, bx: 0, by: 0, kx: 0, ky: 0 } };
         return Input.touch();
       },
       settings: function () { return S.get().settings; },
@@ -308,6 +309,12 @@
         if (s.instance) s.instance.render(s.ctx);
         if (ts >= s.goUntil) finishRun();
       } else if (s.instance) s.instance.render(s.ctx);
+    }
+    /* 화면 상태를 DOM에 반영 (플레이 중에는 동전구를 숨긴다) */
+    if (s && s._uiState !== s.state) {
+      s._uiState = s.state;
+      var pa = document.getElementById('play-area');
+      if (pa) pa.setAttribute('data-state', s.state);
     }
     requestAnimationFrame(loop);
   }
@@ -680,6 +687,10 @@
         if (s.id === 'action') {
           clearTimeout(s.cHold);
           s.cHold = setTimeout(function () { if (session && session.state === 'play') pauseGame(); }, 460);
+        } else if (s.id === 'puzzle') {
+          /* 퍼즐: 짧게 누르면 즉시 내리기, 길게 누르면 일시정지 */
+          clearTimeout(s.cHold);
+          s.cHold = setTimeout(function () { if (session && session.state === 'play') pauseGame(); }, 520);
         } else {
           pauseGame();
         }
@@ -904,6 +915,7 @@
       return true;
     },
     _tap: function () { if (session && session.state === 'continue') session.contEndAt -= 350; },
+    _instance: function () { return session ? session.instance : null; },
     _pickInitials: function (s3) {
       if (!session) return false;
       (s3 || 'ACE').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3).split('').forEach(function (c, i) { session.initials[i] = c || 'A'; });

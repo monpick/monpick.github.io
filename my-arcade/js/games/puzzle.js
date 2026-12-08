@@ -284,6 +284,9 @@
 
       var input = bridge.getInput();
       var touch = bridge.touch();
+      /* 눌림은 매 프레임 여기서 한 번만 소비한다.
+         쌓아 두면 조각이 굳는 동안 누른 A가 다음 조각을 즉시 내려버린다. */
+      var hA = bridge.hit('a'), hB = bridge.hit('b'), hC = bridge.hit('c'), hUp = bridge.hit('up');
 
       st.time -= dt;
       if (st.time <= 0) {
@@ -304,26 +307,37 @@
         }
         /* 톡 치면 회전 */
         if (touch.tap) rotate();
+        /* 아래로 끈 만큼만 한 칸씩 내려온다 (28px당 1칸) */
+        if (touch.drop) {
+          var dn = Math.min(6, Math.abs(touch.drop));
+          for (var di = 0; di < dn; di++) softStep();
+        }
+        /* 의도적인 빠른 아래 플릭일 때만 즉시 내리기 */
+        if (touch.hard) hardDrop();
+        /* 아주 짧은 키 입력도 한 칸은 반드시 움직인다 */
+        if (bridge.hit('left')) move(-1);
+        if (bridge.hit('right')) move(1);
         /* 키보드 DAS */
         var dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
         if (dir !== 0) {
-          if (st.dasDir !== dir) { st.dasDir = dir; st.dasT = 0; move(dir); }
+          /* 첫 칸은 위의 hit()이 이미 옮겼다 — 여기서 또 옮기면 두 칸이 된다 */
+          if (st.dasDir !== dir) { st.dasDir = dir; st.dasT = 0; }
           else {
             st.dasT += dt;
             if (st.dasT > 0.16) { move(dir); st.dasT = 0.07; }
           }
         } else { st.dasDir = 0; st.dasT = 0; }
 
-        if (bridge.hit('up')) rotate();
-        if (bridge.hit('a')) hardDrop();
-        if (bridge.hit('b')) holdPiece();
+        if (hUp) rotate();
+        if (hA || hC) hardDrop();
+        if (hB) holdPiece();
 
         if (st.piece && st.phase === 'fall') {
           var grounded = !valid({ x: st.piece.x, y: st.piece.y + 1, rot: st.piece.rot, a: st.piece.a, b: st.piece.b });
           st.grounded = grounded;
 
-          /* 아래로 밀거나 ↓ */
-          if (touch.soft || input.down) {
+          /* ↓ 키를 누르고 있을 때만 연속 소프트드롭 (터치는 거리 기반) */
+          if (input.down) {
             st.softT += dt;
             if (st.softT > 0.05) { st.softT = 0; if (!softStep()) st.dropT = 99; }
           } else st.softT = 0;
@@ -448,19 +462,22 @@
       ctx.strokeStyle = '#3a4a3c'; ctx.lineWidth = 1; ctx.strokeRect(11.5, 15.5, W - 23, 9);
       ctx.fillStyle = '#e8e0c0'; ctx.font = '8px "Galmuri11", sans-serif'; ctx.textAlign = 'left';
       ctx.fillText('TIME', 12, 12);
-      ctx.textAlign = 'right';
-      ctx.fillText(Math.ceil(st.time) + '초', W - 12, 12);
+      /* 남은 초 — 게이지 끝과 겹치지 않게 어두운 판 위에 */
+      ctx.fillStyle = 'rgba(6,14,9,.9)';
+      ctx.fillRect(W - 54, 3, 42, 11);
+      ctx.fillStyle = '#e8e0c0'; ctx.textAlign = 'right';
+      ctx.fillText(Math.ceil(st.time) + '초', W - 15, 12);
 
-      /* NEXT 2 */
+      /* NEXT 2 — 보드 프레임(오른쪽 292)과 겹치지 않게 296부터 */
       ctx.fillStyle = '#8aa08a'; ctx.font = '8px "GalmuriMono11", monospace'; ctx.textAlign = 'center';
-      ctx.fillText('NEXT', 316, 42);
+      ctx.fillText('NEXT', 322, 42);
       [[st.next, 48], [st.next2, 104]].forEach(function (pair) {
         var p = pair[0], y0 = pair[1];
-        ctx.fillStyle = '#0a140d'; ctx.fillRect(288, y0, 56, 50);
-        ctx.strokeStyle = '#233426'; ctx.strokeRect(287.5, y0 - .5, 57, 51);
+        ctx.fillStyle = '#0a140d'; ctx.fillRect(296, y0, 52, 50);
+        ctx.strokeStyle = '#233426'; ctx.strokeRect(295.5, y0 - .5, 53, 51);
         if (p) {
-          drawBlock(298, y0 + 5, p.a, 1, 15);
-          drawBlock(313, y0 + 20, p.b, 1, 15);
+          drawBlock(304, y0 + 5, p.a, 1, 15);
+          drawBlock(319, y0 + 20, p.b, 1, 15);
         }
       });
 
@@ -510,16 +527,28 @@
       render: render,
       destroy: function () { st = null; },
       getDebugState: function () { return { score: st ? st.score : 0, lives: st ? st.lives : 0, gameOver: st ? st.gameOver : true, frame: st ? st.frame : 0 }; },
+      _debug: function () {
+        if (!st) return null;
+        var filled = 0;
+        for (var y = 0; y < ROWS; y++) for (var x = 0; x < COLS; x++) if (st.board[y][x]) filled++;
+        return {
+          level: st.level, stage: st.stage, clears: st.totalClears, chain: st.combo, maxChain: st.maxChain,
+          time: Math.round(st.time * 10) / 10, phase: st.phase, filled: filled, grounded: st.grounded,
+          piece: st.piece ? { x: st.piece.x, y: st.piece.y, rot: st.piece.rot } : null,
+          hold: !!st.hold, holdUsed: st.holdUsed, score: st.score, gameOver: st.gameOver,
+          garbNext: st.garbNext, board: st.board.map(function (r) { return r.slice(); })
+        };
+      },
       continueGame: function () {
         if (!st) return;
-        st.gameOver = false; st.overSent = false; st.time = Math.min(180, st.time + 30);
-        for (var y = ROWS - 4; y < ROWS; y++) for (var x = 0; x < COLS; x++) st.board[y][x] = 0;
-        st.piece = null; st.phase = 'fall'; st.hitstop = 0;
+        /* 컨티뉴는 새 판 — 쌓인 블록을 모두 비우고 시작해야
+           스폰 자리 부족으로 곧바로 다시 게임오버가 되지 않는다. */
+        for (var y2 = 0; y2 < ROWS; y2++) for (var x2 = 0; x2 < COLS; x2++) st.board[y2][x2] = 0;
+        st.gameOver = false; st.overSent = false; st.time = Math.min(180, Math.max(60, st.time) + 30);
+        st.piece = null; st.phase = 'fall'; st.hitstop = 0; st.lockT = 0;
+        st.chain = 0; st.combo = 0; st.chainT = 0; st.pops.length = 0;
+        st.hold = null; st.holdUsed = false;
         spawn();
-        if (st.gameOver) {
-          for (var y2 = 0; y2 < ROWS; y2++) for (var x2 = 0; x2 < COLS; x2++) st.board[y2][x2] = 0;
-          st.gameOver = false; st.overSent = false; st.phase = 'fall'; spawn();
-        }
       },
       getRunInfo: function () { return { maxCombo: st ? st.maxChain : 0, bossKills: 0, stage: st ? st.level : 1, level: st ? st.level : 1 }; }
     };
@@ -542,7 +571,7 @@
     id: 'puzzle', genre: 'PUZZLE', title: 'PIXEL BLOCKER', tagline: '네 개가 붙으면 터진다',
     accent: '#58c47a',
     sticker: {
-      controls: '좌우 밀기: 이동 · 톡 치기: 회전 · 아래로: 소프트드롭 / A 하드드롭 · B 홀드 · C 일시정지',
+      controls: '좌우 밀기: 이동 · 톡 치기: 회전 · 아래로 밀면 그만큼 소프트드롭 / A·C 하드드롭 · B 홀드 · C 길게 일시정지',
       secrets: ['한 번에 다섯 개를 터트리면 다음 블록이 반짝인다.', '연쇄 5콤보에서 남은 시간이 3초 늘어난다.']
     },
     demoFrames: demo,
