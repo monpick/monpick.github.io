@@ -20,6 +20,7 @@
     return '';
   }
   var ROOT = base();
+  var VER = '?v=20261209c';
 
   function loadOne(key, src) {
     return new Promise(function (res) {
@@ -31,7 +32,7 @@
         res(im.naturalWidth > 0);
       };
       im.onerror = function () { failCount++; res(false); };
-      im.src = ROOT + src;
+      im.src = ROOT + src + VER;
     });
   }
 

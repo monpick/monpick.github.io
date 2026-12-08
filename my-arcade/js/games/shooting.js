@@ -405,8 +405,8 @@
         var bo = st.boss;
         bo.t += dt;
         if (bo.entering) {
-          bo.y += 52 * dt;
-          if (bo.y >= 86) { bo.y = 86; bo.entering = false; }
+          bo.y += 56 * dt;
+          if (bo.y >= 112) { bo.y = 112; bo.entering = false; }
         } else if (!bo.dead) {
           /* 레이저 (later stages) */
           if (bo.laser) {
@@ -420,7 +420,7 @@
           if (bo.diving) {
             bo.diveT += dt;
             var ty = bo.diveTarget || 150;
-            bo.y += ((bo.diveT < 0.55 ? ty : 86) - bo.y) * Math.min(1, dt * 3.4);
+            bo.y += ((bo.diveT < 0.55 ? ty : 112) - bo.y) * Math.min(1, dt * 3.4);
             bo.x += (p.x - bo.x) * Math.min(1, dt * 1.7);
             if (bo.diveT > 1.35) { bo.diving = false; bo.fireT = 0.6; }
           } else {
