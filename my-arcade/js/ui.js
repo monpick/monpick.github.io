@@ -112,8 +112,46 @@
     UI.makeDust();
     UI.applyLook();
     UI.renderAll();
-    UI.bannerIntro();
     setInterval(function () { applyHours(); }, 30000);
+  };
+
+  /* ── 첫 진입 인트로 ─────────────────────────────────────
+     A: 밤의 오락실 문 → C: 1998 부팅·동전 슬롯.
+     아무 곳이나 한 번 탭하면 즉시 로비로 (첫 실행 → 첫 플레이 4탭 이하). */
+  UI.intro = function (onDone) {
+    var el = $('intro');
+    var done = false;
+    if (!el) { onDone && onDone(); return; }
+    var seen = false;
+    try { seen = sessionStorage.getItem('myarcade.intro2') === '1'; } catch (e) { }
+    if (seen) { el.hidden = true; onDone && onDone(); return; }
+    try { sessionStorage.setItem('myarcade.intro2', '1'); } catch (e) { }
+
+    var door = $('intro-door-img');
+    if (door && w.ArcadeAssets) {
+      var m = w.ArcadeAssets.manifest.bg.intro_door;
+      if (m) door.style.backgroundImage = 'url(' + w.ArcadeAssets.root() + m.file + '?v=20261209c)';
+    }
+    el.hidden = false;
+    el.classList.add('is-door');
+    var t1 = setTimeout(function () { el.classList.remove('is-door'); el.classList.add('is-boot'); }, 1500);
+    var t2 = setTimeout(function () { finish(); }, 3400);
+
+    function finish() {
+      if (done) return;
+      done = true;
+      clearTimeout(t1); clearTimeout(t2);
+      el.hidden = true;
+      el.classList.remove('is-door', 'is-boot');
+      el.removeEventListener('pointerdown', finish, true);
+      el.removeEventListener('keydown', finish, true);
+      if (w.ArcadeAudio) { try { w.ArcadeAudio.init(); w.ArcadeAudio.play('insert'); } catch (e) { } }
+      onDone && onDone();
+    }
+    el.addEventListener('pointerdown', finish, true);
+    el.addEventListener('keydown', finish, true);
+    var skip = $('intro-skip');
+    if (skip) skip.addEventListener('click', function (e) { e.stopPropagation(); finish(); });
   };
 
   /* 첫 진입 3초만 크게, 그 뒤 72px 카드 */
@@ -904,6 +942,7 @@
     UI.openSheet(
       '<div class="set-list">' +
       setRow('bgm', '배경음', '오락실 칩튠 · 영업시간에 따라 바뀝니다', s.bgm) +
+      '<div class="set-row col"><div class="set-label">배경음 트랙<small>바로 바뀝니다 · 첫 터치 뒤부터 들립니다</small></div>' + bgmChips() + '</div>' +
       setRow('sfx', '효과음', '버튼, 동전, 폭발', s.sfx) +
       setRow('vibrate', '진동', '휴대폰에서만', s.vibrate) +
       setRow('crt', '주사선 필터', 'CRT 느낌 (끄면 또렷하게)', s.crt) +
@@ -922,6 +961,10 @@
       '<div class="set-row"><div class="set-label">내 이니셜<small>랭킹에 남는 세 글자</small></div>' +
       '<input id="set-initials" maxlength="3" value="' + esc(st.initials) + '" style="width:72px;padding:5px;background:#080b07;border:1px solid var(--line2);color:var(--amber2);font-family:var(--mono);text-align:center;text-transform:uppercase;letter-spacing:.2em">' +
       '</div>' +
+      '<div class="set-row col"><div class="set-label">백업 코드<small>기기를 바꿀 때 이 한 줄을 옮기면 기록·동전·장식이 그대로 살아납니다</small></div>' +
+      '<textarea id="backup-code" rows="3" spellcheck="false" placeholder="내 코드 만들기를 누르거나, 받은 코드를 붙여넣으세요"></textarea>' +
+      '<div class="cd-btns"><button type="button" class="btn btn-sm" id="btn-backup-gen">내 코드 만들기 · 복사</button><button type="button" class="btn btn-sm" id="btn-backup-restore">이 코드로 복원</button></div>' +
+      '<p class="set-hint" id="backup-msg">서버에 아무것도 올라가지 않습니다. 이 기기 안에서만 만들어집니다.</p></div>' +
       '<div class="set-row"><div class="set-label">데이터<small>저장된 기록과 장식을 지웁니다</small></div><button type="button" class="btn btn-sm btn-danger" id="btn-reset">초기화</button></div>' +
       '</div>' +
       '<p class="sound-note" style="margin-top:10px">MY ARCADE · 저장은 이 기기 안에만 됩니다. 계정도, 서버도 없습니다.<br>게임 3종과 사운드는 전부 이 앱을 위해 새로 만들었습니다.</p>',
@@ -972,6 +1015,36 @@
         });
       });
     });
+    bindBgm(el.sheet);
+    var tex = el.sheet.querySelector('#backup-code');
+    var bmsg = el.sheet.querySelector('#backup-msg');
+    el.sheet.querySelector('#btn-backup-gen').addEventListener('click', function () {
+      var code = S.backupCode();
+      tex.value = code;
+      try { tex.select(); } catch (e) { }
+      var done = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(function () { }, function () { });
+          done = true;
+        }
+      } catch (e) { }
+      try { if (document.execCommand) done = document.execCommand('copy') || done; } catch (e) { }
+      if (bmsg) bmsg.textContent = done ? '복사했습니다. 안전한 곳에 붙여 두세요.' : '코드가 아래에 있습니다. 길게 눌러 복사하세요.';
+      UI.toast('백업 코드를 만들었어요');
+    });
+    el.sheet.querySelector('#btn-backup-restore').addEventListener('click', function () {
+      var r = S.restoreCode(tex.value);
+      if (r.ok) {
+        if (bmsg) bmsg.textContent = r.msg;
+        UI.refreshAll();
+        if (w.ArcadeAudio) { w.ArcadeAudio.setBgm(S.get().settings.bgmTrack || 'auto'); w.ArcadeAudio.setEnabled(S.get().settings.bgm); }
+        UI.toast('복원했습니다');
+      } else {
+        if (bmsg) bmsg.textContent = r.msg;
+        UI.toast(r.msg, 'bad');
+      }
+    });
     var ini = el.sheet.querySelector('#set-initials');
     ini.addEventListener('change', function () {
       if (S.setInitials(ini.value)) { UI.toast('이니셜 저장'); UI.refreshAll(); }
@@ -984,6 +1057,34 @@
     });
   };
 
+  /* ── 배경음 선택 (자동 + ①~④) ─────────────────────────── */
+  function bgmChips() {
+    var cur = S.get().settings.bgmTrack || 'auto';
+    var opts = (w.ArcadeAudio && w.ArcadeAudio.bgmOptions) || [];
+    return '<div class="bgm-grid">' + opts.map(function (o) {
+      return '<button type="button" class="bgm-chip' + (o.id === cur ? ' is-on' : '') + '" data-bgm="' + o.id + '">' +
+        '<b>' + esc(o.name) + '</b><span>' + esc(o.desc) + '</span></button>';
+    }).join('') + '</div>';
+  }
+  function bindBgm(root) {
+    root.querySelectorAll('[data-bgm]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-bgm');
+        var st = S.get();
+        st.settings.bgmTrack = id; S.saveSoon();
+        if (w.ArcadeAudio) {
+          w.ArcadeAudio.init();
+          if (!st.settings.bgm) { st.settings.bgm = true; S.saveSoon(); w.ArcadeAudio.setEnabled(true); }
+          w.ArcadeAudio.setBgm(id);
+          w.ArcadeAudio.play('select');
+        }
+        root.querySelectorAll('[data-bgm]').forEach(function (x) { x.classList.toggle('is-on', x === b); });
+        var label = b.querySelector('b').textContent;
+        UI.toast(id === 'auto' ? '배경음 자동 모드' : '배경음 · ' + label);
+      });
+    });
+  }
+
   function setRow(key, label, sub, on) {
     return '<div class="set-row"><div class="set-label">' + label + '<small>' + sub + '</small></div>' +
       '<button type="button" class="switch' + (on ? ' is-on' : '') + '" data-toggle="' + key + '" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + label + '"></button></div>';
@@ -994,13 +1095,15 @@
     var list = w.ArcadeAudio.labels.map(function (l) {
       return '<button type="button" class="sound-btn" data-sfx="' + l[0] + '"><b>' + esc(l[1]) + '</b><span>' + esc(l[2]) + '</span></button>';
     }).join('');
-    UI.openSheet('<p class="sound-note">직접 합성한 칩튠입니다. 눌러서 들어 보세요.<br>배경음은 로비와 게임에서 다르고, 영업시간(영업 중·심야·마감)에 따라 조금씩 달라집니다.</p>' +
+    UI.openSheet('<p class="sound-note">직접 합성한 칩튠입니다. 눌러서 들어 보세요.<br>배경음은 네 가지 중에 고르거나, 화면에 맞춰 자동으로 바뀌게 할 수 있습니다.</p>' +
+      '<div class="set-row col" style="margin-bottom:8px"><div class="set-label">배경음 트랙<small>고르면 바로 바뀝니다</small></div>' + bgmChips() + '</div>' +
       '<div class="sound-list">' + list + '</div>' +
       '<div class="cd-btns" style="margin-top:10px"><button type="button" class="btn" id="bgm-toggle">배경음 ' + (S.get().settings.bgm ? '끄기' : '켜기') + '</button></div>',
       '오락실 소리 보관소');
     el.sheet.querySelectorAll('[data-sfx]').forEach(function (b) {
       b.addEventListener('click', function () { w.ArcadeAudio.init(); w.ArcadeAudio.play(b.getAttribute('data-sfx')); });
     });
+    bindBgm(el.sheet);
     el.sheet.querySelector('#bgm-toggle').addEventListener('click', function () {
       var s = S.get().settings; s.bgm = !s.bgm; S.saveSoon();
       w.ArcadeAudio.setEnabled(s.bgm);

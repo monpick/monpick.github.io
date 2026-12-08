@@ -38,7 +38,8 @@
         chain: 0, maxChain: 0, chainT: 0, pops: [], parts: [], shake: 0, hitstop: 0,
         time: 120, dropT: 0, lockT: 0, lockMax: LOCK_DELAY, grounded: false,
         phase: 'fall', msg: 'READY', msgT: 1.0, cleared: 0, combo: 0, danger: 0,
-        dasT: 0, dasDir: 0, level: 0, totalClears: 0, softT: 0, flashCell: null
+        dasT: 0, dasDir: 0, level: 1, totalClears: 0, softT: 0, flashCell: null,
+        stage: 1, garbNext: 24, levelT: 0
       };
       for (var y = 0; y < ROWS; y++) { st.board.push([]); for (var x = 0; x < COLS; x++) st.board[y].push(0); }
       st.next = newPiece(); st.next2 = newPiece();
@@ -103,7 +104,36 @@
         if (!st.overSent) { st.overSent = true; bridge.onGameOver(st.score); }
         return;
       }
+      /* 클리어 누적 → 레벨 상승(낙하 가속·방해 블록) */
+      var lv = 1 + Math.floor(st.totalClears / 16);
+      if (lv > st.level) {
+        st.level = Math.min(14, lv);
+        st.stage = st.level;
+        st.msg = 'LEVEL ' + st.level; st.msgT = 1.2;
+        st.shake = Math.max(st.shake, 6);
+        bridge.playSfx('powerup');
+      }
+      if (st.totalClears >= st.garbNext) {
+        st.garbNext += Math.max(9, 24 - st.level * 2);
+        addGarbage();
+      }
       st.phase = 'resolve'; st.lockT = LOCK_DELAY;
+    }
+
+    /* 방해 블록 한 줄 — 바닥에서 밀려 올라온다 (구멍 1~2칸) */
+    function addGarbage() {
+      st.board.shift();
+      var row = [];
+      var h1 = Math.floor(rnd() * COLS);
+      var h2 = st.level >= 4 ? (h1 + 1 + Math.floor(rnd() * (COLS - 1))) % COLS : -1;
+      for (var x = 0; x < COLS; x++) {
+        var empty = (x === h1 || x === h2);
+        row.push(empty ? 0 : 1 + Math.floor(rnd() * COLORS));
+      }
+      st.board.push(row);
+      st.msg = '방해 블록'; st.msgT = 0.9;
+      st.shake = Math.max(st.shake, 5);
+      bridge.vibrate(18);
     }
 
     function resolve() {
@@ -298,7 +328,7 @@
             if (st.softT > 0.05) { st.softT = 0; if (!softStep()) st.dropT = 99; }
           } else st.softT = 0;
 
-          var interval = Math.max(0.10, 0.62 - st.level * 0.03 - (120 - st.time) * 0.0015);
+          var interval = Math.max(0.075, 0.66 - st.level * 0.055 - (120 - st.time) * 0.0012);
           st.dropT += dt;
           while (st.dropT > interval && st.piece) {
             st.dropT -= interval;
@@ -451,6 +481,10 @@
         ctx.globalAlpha = 1;
       }
       ctx.fillStyle = '#8aa08a'; ctx.font = '8px "GalmuriMono11", monospace';
+      ctx.fillText('LEVEL', 34, 212);
+      ctx.fillStyle = '#f0c060'; ctx.font = 'bold 13px "GalmuriMono11", monospace';
+      ctx.fillText(st.level, 34, 230);
+      ctx.fillStyle = '#8aa08a'; ctx.font = '8px "GalmuriMono11", monospace';
       ctx.fillText('CLEAR', 34, 170);
       ctx.fillStyle = '#e8e0c0'; ctx.font = '12px "GalmuriMono11", monospace';
       ctx.fillText(st.totalClears, 34, 186);
@@ -487,7 +521,7 @@
           st.gameOver = false; st.overSent = false; st.phase = 'fall'; spawn();
         }
       },
-      getRunInfo: function () { return { maxCombo: st ? st.maxChain : 0, bossKills: 0, stage: 1 }; }
+      getRunInfo: function () { return { maxCombo: st ? st.maxChain : 0, bossKills: 0, stage: st ? st.level : 1, level: st ? st.level : 1 }; }
     };
   }
 

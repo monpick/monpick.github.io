@@ -9,15 +9,34 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MY ARCADE">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest?v=20261209c">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon.svg">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261209c">
 </head>
 <body>
 <div id="app" data-screen="lobby" data-era="modern" data-crt="on" data-hours="open" data-level="1">
   <div class="scan-1998" aria-hidden="true"></div>
   <div class="crt-global" aria-hidden="true"></div>
+
+  <!-- 첫 진입 인트로: 밤의 오락실 문 → 1998 부팅/동전 슬롯. 아무 곳이나 탭하면 즉시 스킵 -->
+  <div class="intro" id="intro" hidden aria-label="오락실 입장" role="dialog">
+    <div class="intro-door" id="intro-door">
+      <div class="intro-door-img" id="intro-door-img" aria-hidden="true"></div>
+      <div class="intro-door-shade" aria-hidden="true"></div>
+      <span class="intro-neon">ARCADE · OPEN</span>
+      <span class="intro-door-sub">골목 안쪽, 불이 켜진 문</span>
+    </div>
+    <div class="intro-boot" id="intro-boot">
+      <div class="intro-crt" aria-hidden="true"></div>
+      <div class="intro-logo">MY ARCADE</div>
+      <div class="intro-year">1998</div>
+      <div class="intro-slot" aria-hidden="true"><i></i></div>
+      <div class="intro-insert">INSERT COIN</div>
+      <div class="intro-tap">화면을 누르면 바로 입장</div>
+    </div>
+    <button type="button" class="intro-skip" id="intro-skip">건너뛰기 ›</button>
+  </div>
 
   <div class="room-bg" aria-hidden="true">
     <div class="room-back"></div>
@@ -278,13 +297,14 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 </div>
 
-<script src="js/data.js"></script>
-<script src="js/art.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/ads.js"></script>
-<script src="js/store.js"></script>
-<script src="js/input.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/core.js"></script>
+<script src="js/data.js?v=20261209c"></script>
+<script src="js/assets.js?v=20261209c"></script>
+<script src="js/art.js?v=20261209c"></script>
+<script src="js/audio.js?v=20261209c"></script>
+<script src="js/ads.js?v=20261209c"></script>
+<script src="js/store.js?v=20261209c"></script>
+<script src="js/input.js?v=20261209c"></script>
+<script src="js/ui.js?v=20261209c"></script>
+<script src="js/core.js?v=20261209c"></script>
 </body>
 </html>

@@ -20,9 +20,9 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   var KINDS = {
-    punk:  { hp: 30, scale: 2, speed: 70, dmg: 8, reach: 40, name: 'PUNK' },
-    knife: { hp: 22, scale: 2, speed: 96, dmg: 6, reach: 44, name: 'KNIFE' },
-    brute: { hp: 64, scale: 2, speed: 46, dmg: 15, reach: 52, name: 'BRUTE' }
+    punk:  { hp: 30, scale: 3, speed: 70, dmg: 8, reach: 40, name: 'PUNK' },
+    knife: { hp: 22, scale: 3, speed: 96, dmg: 6, reach: 44, name: 'KNIFE' },
+    brute: { hp: 64, scale: 3, speed: 46, dmg: 15, reach: 52, name: 'BRUTE' }
   };
 
   function create(canvas, bridge) {
@@ -38,7 +38,7 @@
         p: {
           x: 60, y: GROUND, z: 0, vx: 0, vy: 0, onGround: true, face: 1, hp: 100, maxHp: 100,
           state: 'idle', atk: 0, atkT: 0, cool: 0, combo: 0, comboT: 0, hitCombo: 0, hitComboT: 0,
-          inv: 0, dodgeT: 0, dodgeCd: 0, hitSet: [], walk: 0
+          inv: 0, dodgeT: 0, dodgeCd: 0, hitSet: [], walk: 0, hurtT: 0
         },
         enemies: [], spawns: [], boss: null, bossKills: 0, maxCombo: 0,
         parts: [], rain: [], texts: [], msg: 'STAGE 1', msgT: 2.0, clearT: 0, bossSpawned: false
@@ -56,9 +56,12 @@
         var type = i % 5 === 3 ? 'brute' : i % 3 === 1 ? 'knife' : 'punk';
         st.spawns.push({ x: x, done: false, type: type });
       });
-      if (st.stage > 1) {
-        st.spawns.push({ x: 1600, done: false, type: 'brute' });
-        st.spawns.push({ x: 2320, done: false, type: 'knife' });
+      /* 스테이지가 올라갈수록 적 조합이 짙어진다 (최대 8기 추가) */
+      var extra = Math.min(8, (st.stage - 1) * 2);
+      for (var i2 = 0; i2 < extra; i2++) {
+        var xs = 500 + (i2 * 271) % 2000;
+        var ty = i2 % 4 === 3 ? 'brute' : i2 % 2 ? 'knife' : 'punk';
+        st.spawns.push({ x: xs, done: false, type: ty });
       }
       st.bossSpawned = false;
     }
@@ -70,7 +73,12 @@
         state: 'walk', atk: 0, cool: 0.8, hitstun: 0, inv: 0, flash: 0, walk: rnd() * 6,
         dead: false, deathT: 0, punched: false, scale: k.scale
       };
-      if (st.stage > 1) { e.hp += 8 * (st.stage - 1); e.maxHp = e.hp; }
+      var sg = st.stage - 1;
+      e.hp = Math.round(e.hp * (1 + 0.24 * sg) + 4 * sg);
+      e.maxHp = e.hp;
+      e.speedMul = Math.min(1.7, 1 + 0.07 * sg);
+      e.coolMul = Math.max(0.45, 1 - 0.09 * sg);
+      e.dmgMul = 1 + 0.05 * sg;
       st.enemies.push(e);
     }
 
@@ -96,7 +104,7 @@
     function hurtPlayer(dmg, fromX) {
       var p = st.p;
       if (p.inv > 0 || st.gameOver) return;
-      p.hp -= dmg; p.inv = 1.0; p.state = 'hurt'; p.atkT = 0; p.combo = 0;
+      p.hp -= dmg; p.inv = 1.0; p.state = 'hurt'; p.atkT = 0; p.combo = 0; p.hurtT = 0.34;
       p.x += p.x < fromX ? -12 : 12;
       st.shake = 10; st.hitstop = 0.05; st.flash = 0.12;
       bridge.playSfx('hit'); bridge.vibrate(30);
@@ -113,7 +121,8 @@
 
     function playerAttack() {
       var p = st.p;
-      if (p.cool > 0 || p.state === 'hurt') return;
+      if (p.cool > 0) return;
+      if (p.state === 'hurt' && p.hurtT > 0) return;
       p.combo = (p.comboT > 0) ? Math.min(3, p.combo + 1) : 1;
       p.comboT = 0.62;
       p.atk = p.combo; p.atkT = p.combo === 3 ? 0.30 : 0.22; p.hitSet = [];
@@ -186,6 +195,11 @@
       if (p.comboT <= 0) p.combo = 0;
       p.hitComboT = Math.max(0, p.hitComboT - dt);
       if (p.hitComboT <= 0) p.hitCombo = 0;
+      /* 피격 경직은 hurtT가 끝나면 반드시 풀린다 (공격 입력이 잠기지 않게) */
+      if (p.state === 'hurt') {
+        p.hurtT = Math.max(0, p.hurtT - dt);
+        if (p.hurtT <= 0) { p.state = 'idle'; p.atk = 0; p.combo = 0; }
+      }
       st.shake *= 0.85;
       st.flash = Math.max(0, st.flash - dt);
 
@@ -281,7 +295,7 @@
         e.face = dx > 0 ? 1 : -1;
         if (e.state !== 'wind' && e.state !== 'attack') {
           if (adx > 34 || Math.abs(p.y - e.y) > 30) {
-            e.x += e.face * k.speed * dt;
+            e.x += e.face * k.speed * (e.speedMul || 1) * dt;
             e.state = 'walk';
             if (e.type === 'brute' && rnd() < dt * 0.6) st.shake = Math.max(st.shake, 2);
           } else {
@@ -289,8 +303,8 @@
             e.cool -= dt;
             if (e.cool <= 0) {
               e.state = 'wind';
-              e.wind = e.type === 'knife' ? 0.2 : e.type === 'brute' ? 0.4 : 0.32;
-              e.cool = e.type === 'knife' ? 0.9 : 1.4 + rnd() * 0.8;
+              e.wind = (e.type === 'knife' ? 0.2 : e.type === 'brute' ? 0.4 : 0.32) * (e.coolMul || 1);
+              e.cool = (e.type === 'knife' ? 0.9 : 1.4 + rnd() * 0.8) * (e.coolMul || 1);
             }
           }
         }
@@ -302,7 +316,7 @@
           e.atk -= dt;
           if (!e.punched && Math.abs(p.x - e.x) < k.reach && Math.abs(p.y - e.y) < 18 + 40) {
             e.punched = true;
-            hurtPlayer(k.dmg, e.x);
+            hurtPlayer(Math.round(k.dmg * (e.dmgMul || 1)), e.x);
           }
           if (e.atk <= 0) e.state = 'idle';
         }
@@ -322,7 +336,7 @@
         if (b.hitstun <= 0) {
           if (b.state === 'idle') {
             if (Math.abs(bdx) > 80) { b.x += b.face * 52 * dt; b.state = 'walk'; }
-            else { b.cool -= dt; if (b.cool <= 0) { b.state = 'wind'; b.wind = 0.45; b.cool = 1.2 + rnd(); } }
+            else { b.cool -= dt; if (b.cool <= 0) { b.state = 'wind'; b.wind = Math.max(0.22, 0.45 - 0.02 * st.stage); b.cool = Math.max(0.5, (1.2 + rnd()) * Math.max(0.45, 1 - 0.09 * (st.stage - 1))); } }
           } else if (b.state === 'walk') {
             b.cool -= dt;
             if (b.cool <= 0 && Math.abs(bdx) < 90) { b.state = 'wind'; b.wind = 0.4; b.cool = 1.4; }
@@ -332,7 +346,7 @@
           } else if (b.state === 'attack') {
             b.atk -= dt;
             if (!b.punched && Math.abs(p.x - b.x) < 82 && Math.abs(p.y - b.y) < 18 + 52) {
-              b.punched = true; hurtPlayer(18, b.x); st.shake = 16;
+              b.punched = true; hurtPlayer(18 + Math.min(10, st.stage - 1) * 2, b.x); st.shake = 16;
             }
             if (b.atk <= 0) b.state = 'idle';
           }
@@ -374,144 +388,51 @@
     }
 
     function drawCity() {
-      var g = ctx.createLinearGradient(0, 0, 0, GROUND);
-      g.addColorStop(0, '#070a12'); g.addColorStop(0.45, '#101020'); g.addColorStop(0.8, '#2a1a20'); g.addColorStop(1, '#3a2420');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND);
-      ctx.globalAlpha = .18;
-      ctx.fillStyle = '#48506a';
-      for (var cl = 0; cl < 3; cl++) {
-        var cx0 = ((cl * 170 - st.cam * .04 + st.t * 1.5) % (W + 200)) - 80;
-        ctx.beginPath(); ctx.ellipse(cx0, 62 + cl * 18, 62, 9, 0, 0, 7); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(cx0 + 34, 58 + cl * 18, 34, 7, 0, 0, 7); ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-      var mg = ctx.createRadialGradient(292, 74, 16, 292, 74, 58);
-      mg.addColorStop(0, 'rgba(240,225,180,.22)'); mg.addColorStop(1, 'rgba(240,225,180,0)');
-      ctx.fillStyle = mg; ctx.fillRect(232, 14, 120, 120);
-      ctx.fillStyle = '#e8dcc0'; ctx.beginPath(); ctx.arc(292, 74, 22, 0, 7); ctx.fill();
-      ctx.fillStyle = '#d0c4a8'; ctx.beginPath(); ctx.arc(286, 70, 4, 0, 7); ctx.fill();
-      ctx.beginPath(); ctx.arc(298, 84, 6, 0, 7); ctx.fill();
-      for (var s0 = 0; s0 < 18; s0++) {
-        ctx.globalAlpha = .3 + (s0 % 3) * .2;
-        ctx.fillStyle = '#cfd8e8';
-        ctx.fillRect((s0 * 41 + 13) % W, (s0 * 23) % 110, 1, 1);
-      }
-      ctx.globalAlpha = 1;
-
-      /* 원경 빌딩 */
-      var par = st.cam * 0.12;
-      for (var i = 0; i < 11; i++) {
-        var bx = ((i * 57 - par) % (W + 140)) - 50;
-        var bh = 100 + (i * 47) % 115;
-        var by = GROUND - bh;
-        ctx.fillStyle = i % 2 ? '#10131f' : '#0c0f1a';
-        ctx.fillRect(bx, by, 48, bh);
-        if (i % 3 === 0) { ctx.fillRect(bx + 10, by - 12, 2, 12); ctx.fillStyle = '#e0553c'; ctx.fillRect(bx + 9, by - 14, 4, 3); }
-        for (var wy = 0; wy < 16; wy++) for (var wx = 0; wx < 3; wx++) {
-          if ((i + wy * 2 + wx) % 5 === 0) {
-            ctx.fillStyle = (i + wy) % 3 ? '#c8952e' : '#5a8a94';
-            ctx.fillRect(bx + 6 + wx * 13, by + 8 + wy * 9, 4, 5);
-          }
+      var A = window.ArcadeAssets;
+      var bgp = A && A.bg ? A.bg('bg_street') : null;
+      if (bgp) {
+        /* 16비트 네온 거리 파노라마 — 패럴랙스 3겹 */
+        var ih = GROUND, iw = ih * bgp.naturalWidth / bgp.naturalHeight;
+        ctx.imageSmoothingEnabled = false;
+        var off = -((st.cam * 0.30) % iw);
+        for (var i = -1; off + i * iw < W; i++) {
+          if (off + (i + 1) * iw < 0) continue;
+          ctx.drawImage(bgp, off + i * iw, 0, iw, ih);
         }
-      }
-      /* 중경 빌딩 + 네온 간판 */
-      var par2 = st.cam * 0.4;
-      for (var j = 0; j < 8; j++) {
-        var bx2 = ((j * 92 - par2) % (W + 180)) - 74;
-        var bh2 = 150 + (j * 61) % 105;
-        var by2 = GROUND - bh2;
-        ctx.fillStyle = j % 2 ? '#1e2232' : '#241e2c';
-        ctx.fillRect(bx2, by2, 70, bh2);
-        ctx.fillStyle = '#38405a'; ctx.fillRect(bx2, by2, 70, 3);
-        ctx.fillStyle = '#0e1016'; ctx.fillRect(bx2 - 2, GROUND - 26, 74, 26);
-        for (var wy2 = 0; wy2 < 15; wy2++) for (var wx2 = 0; wx2 < 4; wx2++) {
-          if ((j * 3 + wy2 + wx2 * 2) % 4 === 0) {
-            ctx.fillStyle = (j + wx2) % 3 === 0 ? '#f0c060' : '#8ab8c0';
-            ctx.globalAlpha = .6 + .25 * Math.sin(st.t * 2 + j + wy2);
-            ctx.fillRect(bx2 + 7 + wx2 * 15, by2 + 10 + wy2 * 12, 6, 6);
-            ctx.globalAlpha = 1;
-          }
-        }
-        /* 세로 네온 간판 */
-        if (j % 2 === 0) {
-          var labels = ['BAR', '24', '노래', 'GAME'];
-          var c2 = ['#ff4fa8', '#6fe0ff', '#f0c060', '#7fe0c8'][j % 4];
-          neonSign(bx2 + 54, by2 + 18, 14, 34, c2, labels[j % 4], '#0a0612');
-        }
-        /* 가로 간판 */
-        if (j % 3 === 1) neonSign(bx2 + 4, by2 + 40, 44, 12, '#e04a6a', j % 2 ? '전당포' : 'HOTEL', '#ffe0f0');
-      }
-      /* 가게 앞 (어닝, 셔터) */
-      var par3 = st.cam * 0.8;
-      for (var k2 = 0; k2 < 6; k2++) {
-        var sx = ((k2 * 132 - par3) % (W + 240)) - 120;
-        var sw = 104;
-        ctx.fillStyle = '#1a1c20'; ctx.fillRect(sx + 8, GROUND - 88, sw - 16, 62);
-        ctx.fillStyle = '#22252a';
-        for (var sh = 0; sh < 8; sh++) ctx.fillRect(sx + 8, GROUND - 86 + sh * 7, sw - 16, 2);
-        ctx.fillStyle = k2 % 2 ? '#7a2e28' : '#2e4a3a';
-        ctx.beginPath();
-        ctx.moveTo(sx, GROUND - 92); ctx.lineTo(sx + sw, GROUND - 92);
-        ctx.lineTo(sx + sw - 10, GROUND - 78); ctx.lineTo(sx + 10, GROUND - 78);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,.10)';
-        for (var aw = 0; aw < 6; aw++) ctx.fillRect(sx + 6 + aw * 18, GROUND - 91, 8, 12);
-        ctx.fillStyle = k2 % 2 ? 'rgba(255,90,120,.35)' : 'rgba(110,220,200,.3)';
-        ctx.fillRect(sx + 2, GROUND - 78, sw - 4, 2);
-        neonSign(sx + 12, GROUND - 106, 52, 10, k2 % 2 ? '#e0a03c' : '#7fd8c0', k2 % 2 ? 'OPEN' : '24H', '#12100a');
-        ctx.fillStyle = '#0a0b0d'; ctx.fillRect(sx + sw - 30, GROUND - 60, 20, 60);
-        ctx.fillStyle = '#2a2a26'; ctx.fillRect(sx + sw - 26, GROUND - 54, 12, 18);
-        /* 가게 앞 오브젝트: 쓰레기 더미 / 자판기 번갈아 */
-        if (k2 % 2) {
-          ctx.fillStyle = '#1e2024'; ctx.fillRect(sx + 6, GROUND - 18, 16, 18);
-          ctx.fillStyle = '#2a2c30'; ctx.fillRect(sx + 8, GROUND - 21, 12, 4);
-          ctx.fillStyle = '#14161a'; ctx.fillRect(sx + 9, GROUND - 9, 5, 9);
-        } else {
-          ctx.fillStyle = '#8a1a2a'; ctx.fillRect(sx + 4, GROUND - 46, 20, 46);
-          ctx.fillStyle = '#e04a6a'; ctx.fillRect(sx + 5, GROUND - 45, 18, 8);
-          ctx.fillStyle = '#2a0e14'; ctx.fillRect(sx + 7, GROUND - 34, 14, 16);
-          ctx.fillStyle = '#ffd8a0'; ctx.fillRect(sx + 9, GROUND - 32, 3, 4);
-        }
-      }
-      /* 가로등 */
-      var lampStep = 190;
-      for (var k = -1; k < 4; k++) {
-        var lx = (k * lampStep - (st.cam % lampStep));
-        ctx.fillStyle = '#2a2a26'; ctx.fillRect(lx, GROUND - 150, 3, 150);
-        ctx.fillStyle = '#3a3a32'; ctx.fillRect(lx - 10, GROUND - 152, 23, 4);
-        ctx.fillStyle = '#f5d48a'; ctx.fillRect(lx - 8, GROUND - 148, 18, 4);
-        var lg = ctx.createRadialGradient(lx + 1, GROUND - 146, 2, lx + 1, GROUND - 146, 90);
-        lg.addColorStop(0, 'rgba(245,200,110,.18)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = lg; ctx.fillRect(lx - 90, GROUND - 240, 185, 240);
-        ctx.strokeStyle = 'rgba(20,22,26,.9)'; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(lx, GROUND - 148); ctx.quadraticCurveTo(lx + 95, GROUND - 128, lx + 190, GROUND - 148); ctx.stroke();
-      }
-      /* 바닥 */
-      var gg = ctx.createLinearGradient(0, GROUND, 0, H);
-      gg.addColorStop(0, '#33292a'); gg.addColorStop(0.3, '#221c1e'); gg.addColorStop(1, '#100e12');
-      ctx.fillStyle = gg; ctx.fillRect(0, GROUND, W, H - GROUND);
-      ctx.fillStyle = '#4a3c38'; ctx.fillRect(0, GROUND, W, 3);
-      ctx.fillStyle = '#3a3030'; ctx.fillRect(0, GROUND + 3, W, 1);
-      ctx.fillStyle = 'rgba(255,255,255,.03)';
-      for (var tx = 0; tx < W; tx += 26) ctx.fillRect(tx, GROUND + 8, 1, 14);
-      for (var mh = 0; mh < 3; mh++) {
-        var mx = ((mh * 220 - st.cam * 0.9) % (W + 120)) - 60;
-        ctx.fillStyle = '#1a181a'; ctx.beginPath(); ctx.ellipse(mx, GROUND + 30, 20, 5, 0, 0, 7); ctx.fill();
-        ctx.strokeStyle = '#3a3638'; ctx.stroke();
-      }
-      /* 물웅덩이: 네온 반사 */
-      for (var i2 = 0; i2 < 6; i2++) {
-        var px = ((i2 * 97 - st.cam * 0.9) % (W + 100)) - 50;
-        ctx.fillStyle = 'rgba(245,190,110,.07)';
-        ctx.beginPath(); ctx.ellipse(px, GROUND + 24 + (i2 % 3) * 14, 28, 4, 0, 0, 7); ctx.fill();
-        ctx.globalAlpha = 0.13;
-        ctx.fillStyle = i2 % 2 ? '#ff4fa8' : '#6fe0ff';
-        ctx.beginPath(); ctx.ellipse(px + 6, GROUND + 24 + (i2 % 3) * 14, 14, 2, 0, 0, 7); ctx.fill();
+        /* 스테이지 분위기 틴트 */
+        var tt = (st.stage - 1) % 3;
+        ctx.globalAlpha = 0.10;
+        ctx.fillStyle = tt === 0 ? '#2a1a3c' : tt === 1 ? '#0e2a3a' : '#2a1030';
+        ctx.fillRect(0, 0, W, GROUND);
         ctx.globalAlpha = 1;
+        /* 밤 안개 + 비네트 */
+        var vg = ctx.createLinearGradient(0, GROUND - 120, 0, GROUND);
+        vg.addColorStop(0, 'rgba(10,8,18,0)'); vg.addColorStop(1, 'rgba(10,8,18,.55)');
+        ctx.fillStyle = vg; ctx.fillRect(0, GROUND - 120, W, 120);
+        /* 바닥 */
+        var gg = ctx.createLinearGradient(0, GROUND, 0, H);
+        gg.addColorStop(0, '#33292a'); gg.addColorStop(0.3, '#221c1e'); gg.addColorStop(1, '#100e12');
+        ctx.fillStyle = gg; ctx.fillRect(0, GROUND, W, H - GROUND);
+        ctx.fillStyle = '#4a3c38'; ctx.fillRect(0, GROUND, W, 3);
+        ctx.fillStyle = '#3a3030'; ctx.fillRect(0, GROUND + 3, W, 1);
+        ctx.fillStyle = 'rgba(255,255,255,.03)';
+        for (var tx = 0; tx < W; tx += 26) ctx.fillRect(tx, GROUND + 8, 1, 14);
+        /* 물웅덩이: 네온 반사 */
+        for (var i2 = 0; i2 < 6; i2++) {
+          var px = ((i2 * 97 - st.cam * 0.9) % (W + 100)) - 50;
+          ctx.globalAlpha = 0.13;
+          ctx.fillStyle = i2 % 2 ? '#ff4fa8' : '#6fe0ff';
+          ctx.beginPath(); ctx.ellipse(px + 6, GROUND + 24 + (i2 % 3) * 14, 16, 2, 0, 0, 7); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        ctx.imageSmoothingEnabled = true;
+        return;
       }
-      var fg2 = ctx.createLinearGradient(0, GROUND - 40, 0, GROUND + 10);
-      fg2.addColorStop(0, 'rgba(40,30,40,0)'); fg2.addColorStop(1, 'rgba(40,26,30,.35)');
-      ctx.fillStyle = fg2; ctx.fillRect(0, GROUND - 40, W, 50);
+      /* 폴백: PNG가 없을 때의 하늘·바닥 */
+      var g0 = ctx.createLinearGradient(0, 0, 0, GROUND);
+      g0.addColorStop(0, '#070a12'); g0.addColorStop(0.55, '#101020'); g0.addColorStop(1, '#3a2420');
+      ctx.fillStyle = g0; ctx.fillRect(0, 0, W, GROUND);
+      ctx.fillStyle = '#33292a'; ctx.fillRect(0, GROUND, W, H - GROUND);
     }
 
     function render() {
@@ -541,8 +462,8 @@
           });
         }
         if (e.hp < e.maxHp && !e.dead) {
-          ctx.fillStyle = '#221014'; ctx.fillRect(e.x - 20, e.y - 62, 40, 4);
-          ctx.fillStyle = '#e0553c'; ctx.fillRect(e.x - 20, e.y - 62, 40 * (e.hp / e.maxHp), 4);
+          ctx.fillStyle = '#221014'; ctx.fillRect(e.x - 20, e.y - 82, 40, 4);
+          ctx.fillStyle = '#e0553c'; ctx.fillRect(e.x - 20, e.y - 82, 40 * (e.hp / e.maxHp), 4);
         }
       });
       /* 보스 */
@@ -550,10 +471,10 @@
         var b = st.boss;
         if (b.dead) {
           ctx.globalAlpha = Math.max(0, 1 - b.deathT / 1.2);
-          Art.actor(ctx, 'boss', b.x, b.y + b.deathT * 20, { scale: 2, face: b.face, state: 'hurt', phase: 0, flash: true });
+          Art.actor(ctx, 'boss', b.x, b.y + b.deathT * 20, { scale: 3.4, face: b.face, state: 'hurt', phase: 0, flash: true });
           ctx.globalAlpha = 1;
         } else {
-          Art.actor(ctx, 'boss', b.x, b.y, { scale: 2, face: b.face, state: b.state === 'wind' ? 'wind' : b.state === 'attack' ? 'attack' : b.state, phase: b.walk, flash: b.flash > 0, power: 3, windColor: '#ff5a4a' });
+          Art.actor(ctx, 'boss', b.x, b.y, { scale: 3.4, face: b.face, state: b.state === 'wind' ? 'wind' : b.state === 'attack' ? 'attack' : b.state, phase: b.walk, flash: b.flash > 0, power: 3, windColor: '#ff5a4a' });
           if (b.state === 'wind') {
             ctx.globalAlpha = 0.4 + 0.3 * Math.sin(st.t * 24);
             ctx.fillStyle = '#e0553c'; ctx.fillRect(b.x - 34, b.y - 84, 68, 4);
@@ -567,7 +488,7 @@
         var blink = p.inv > 0 && Math.floor(st.t * 16) % 2 === 0;
         if (!blink) {
           Art.actor(ctx, 'hero', p.x, p.y, {
-            scale: 2, face: p.face, state: p.state === 'hurt' ? 'hurt' : p.state,
+            scale: 3, face: p.face, state: p.state === 'hurt' ? 'hurt' : p.state,
             phase: p.walk, power: p.atk
           });
         }
@@ -677,7 +598,19 @@
       getRunInfo: function () {
         return st ? { maxCombo: st.maxCombo, bossKills: st.bossKills, stage: st.stage,
           x: Math.round(st.p.x), hp: Math.round(st.p.hp), enemies: st.enemies.length, boss: !!st.boss, state: st.p.state } : { maxCombo: 0, bossKills: 0, stage: 1 };
-      }
+      },
+      _debug: function () {
+        if (!st) return null;
+        return {
+          pState: st.p.state, hurtT: st.p.hurtT, inv: st.p.inv, cool: st.p.cool, atk: st.p.atk,
+          hp: st.p.hp, face: st.p.face, combo: st.p.combo,
+          enemies: st.enemies.map(function (e) { return { type: e.type, hp: Math.round(e.hp), dead: !!e.dead, x: Math.round(e.x) }; }),
+          stage: st.stage, gameOver: st.gameOver
+        };
+      },
+      _forceHit: function () { if (st && !st.gameOver) hurtPlayer(8, st.p.x + 26); },
+      _spawnAt: function (type, x) { if (st) spawn(type || 'punk', x == null ? st.p.x + 40 : x); },
+      _clearEnemies: function () { if (st) st.enemies.length = 0; }
     };
   }
 

@@ -150,72 +150,100 @@
     ['press', 'PRESS START', '시작 버튼이 켜질 때']
   ];
 
-  /* ── 배경음 ─────────────────────────────────────────────── */
-  // 각 트랙: [step, midi, length(step), voice]
+  /* ── 배경음 ───────────────────────────────────────────────
+     네 가지 모두 장조·밝은 칩튠. 8분음표 1칸 = step.
+     lead/bass: [step, midi, length] · chord: [step, [midi...], length] */
   var TRACKS = {
-    lobby: {
-      tempo: 96, len: 64,
+    /* ① 아케이드 팝 — C major, 120 BPM, 통통 튀는 신스팝 */
+    t1: {
+      name: 'ARCADE POP', bpm: 120, len: 32, leadType: 'square',
       lead: [
-        [0, 76, 2], [2, 79, 2], [4, 81, 2], [6, 79, 2], [8, 76, 4], [12, 72, 2], [14, 74, 2],
-        [16, 76, 2], [18, 79, 2], [20, 83, 2], [22, 81, 2], [24, 79, 6], [30, 76, 2],
-        [32, 74, 2], [34, 76, 2], [36, 79, 4], [40, 81, 2], [42, 79, 2], [44, 76, 4],
-        [48, 72, 2], [50, 74, 2], [52, 76, 2], [54, 79, 2], [56, 81, 4], [60, 79, 2], [62, 74, 2]
+        [0, 79, 1], [1, 76, 1], [2, 72, 2], [4, 76, 1], [5, 79, 1], [6, 84, 2],
+        [8, 83, 1], [9, 79, 1], [10, 74, 2], [12, 79, 1], [13, 83, 1], [14, 86, 2],
+        [16, 84, 1], [17, 81, 1], [18, 76, 2], [20, 81, 1], [21, 84, 1], [22, 88, 2],
+        [24, 86, 1], [25, 84, 1], [26, 81, 2], [28, 79, 2], [30, 76, 2]
       ],
       bass: [
-        [0, 40, 4], [4, 47, 4], [8, 45, 4], [12, 43, 4], [16, 40, 4], [20, 47, 4], [24, 45, 4], [28, 43, 4],
-        [32, 38, 4], [36, 45, 4], [40, 43, 4], [44, 41, 4], [48, 36, 4], [52, 43, 4], [56, 45, 4], [60, 43, 4]
-      ]
+        [0, 36, 2], [2, 48, 2], [4, 43, 2], [6, 48, 2], [8, 43, 2], [10, 55, 2], [12, 43, 2], [14, 55, 2],
+        [16, 45, 2], [18, 57, 2], [20, 45, 2], [22, 57, 2], [24, 41, 2], [26, 53, 2], [28, 41, 2], [30, 53, 2]
+      ],
+      chord: [
+        [2, [60, 64, 67], 1], [6, [60, 64, 67], 1], [10, [55, 59, 62], 1], [14, [55, 59, 62], 1],
+        [18, [57, 60, 64], 1], [22, [57, 60, 64], 1], [26, [53, 57, 60], 1], [30, [53, 57, 60], 1]
+      ],
+      kick: [0, 4, 8, 12, 16, 20, 24, 28],
+      hat: [2, 6, 10, 14, 18, 22, 26, 30]
     },
-    game: {
-      tempo: 142, len: 32,
+    /* ② 하이퍼 슈팅 — G major, 148 BPM, 달리는 16비트 */
+    t2: {
+      name: 'HYPER SHOT', bpm: 148, len: 32, leadType: 'square',
       lead: [
-        [0, 81, 1], [1, 84, 1], [2, 88, 2], [4, 84, 1], [5, 81, 1], [6, 79, 2],
-        [8, 81, 1], [9, 84, 1], [10, 86, 2], [12, 84, 2], [14, 79, 2],
-        [16, 77, 1], [17, 81, 1], [18, 84, 2], [20, 86, 1], [21, 84, 1], [22, 81, 2],
-        [24, 79, 2], [26, 77, 2], [28, 76, 2], [30, 74, 2]
+        [0, 79, 1], [1, 83, 1], [2, 86, 1], [3, 91, 1], [4, 86, 1], [5, 83, 1], [6, 79, 1], [7, 83, 1],
+        [8, 81, 1], [9, 84, 1], [10, 88, 1], [11, 93, 1], [12, 88, 1], [13, 84, 1], [14, 81, 1], [15, 84, 1],
+        [16, 83, 1], [17, 86, 1], [18, 90, 1], [19, 93, 1], [20, 90, 1], [21, 86, 1], [22, 83, 1], [23, 86, 1],
+        [24, 84, 1], [25, 88, 1], [26, 91, 1], [27, 96, 1], [28, 91, 1], [29, 88, 1], [30, 84, 1], [31, 88, 1]
       ],
       bass: [
-        [0, 45, 2], [2, 45, 2], [4, 52, 2], [6, 45, 2], [8, 43, 2], [10, 43, 2], [12, 50, 2], [14, 43, 2],
-        [16, 41, 2], [18, 41, 2], [20, 48, 2], [22, 41, 2], [24, 40, 2], [26, 40, 2], [28, 47, 2], [30, 47, 2]
-      ]
+        [0, 43, 2], [2, 55, 2], [4, 43, 1], [5, 43, 1], [6, 55, 2],
+        [8, 38, 2], [10, 50, 2], [12, 38, 1], [13, 38, 1], [14, 50, 2],
+        [16, 40, 2], [18, 52, 2], [20, 40, 1], [21, 40, 1], [22, 52, 2],
+        [24, 36, 2], [26, 48, 2], [28, 36, 1], [29, 36, 1], [30, 48, 2]
+      ],
+      chord: [
+        [0, [59, 62, 67], 1], [4, [59, 62, 67], 1], [8, [50, 54, 57], 1], [12, [50, 54, 57], 1],
+        [16, [52, 55, 59], 1], [20, [52, 55, 59], 1], [24, [48, 52, 55], 1], [28, [48, 52, 55], 1]
+      ],
+      kick: [0, 4, 8, 12, 16, 20, 24, 28],
+      hat: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31]
     },
-    /* 심야 — 조명이 반쯤 꺼진 시간의 느린 로비 */
-    late: {
-      tempo: 74, len: 48,
+    /* ③ 시티 1998 — F major, 106 BPM, 따뜻한 시티팝 그루브 */
+    t3: {
+      name: 'CITY 1998', bpm: 106, len: 32, leadType: 'triangle',
       lead: [
-        [0, 72, 4], [4, 75, 4], [8, 79, 6], [14, 77, 2], [16, 72, 4],
-        [20, 70, 4], [24, 67, 6], [30, 70, 2], [32, 72, 4], [36, 75, 4],
-        [40, 77, 6], [46, 72, 2]
+        [0, 77, 2], [2, 81, 2], [4, 84, 3], [7, 81, 1], [8, 79, 2], [10, 76, 2], [12, 74, 4],
+        [16, 77, 2], [18, 81, 2], [20, 86, 3], [23, 84, 1], [24, 81, 2], [26, 79, 2], [28, 76, 4]
       ],
       bass: [
-        [0, 36, 8], [8, 43, 8], [16, 41, 8], [24, 38, 8], [32, 36, 8], [40, 43, 8]
-      ]
+        [0, 41, 4], [4, 48, 4], [8, 38, 4], [12, 45, 4], [16, 43, 4], [20, 50, 4], [24, 36, 4], [28, 43, 4]
+      ],
+      chord: [
+        [0, [65, 69, 72, 76], 6], [8, [62, 65, 69, 72], 6], [16, [67, 70, 74, 77], 6], [24, [60, 64, 67, 71], 6]
+      ],
+      kick: [0, 8, 16, 24],
+      hat: [4, 6, 12, 14, 20, 22, 28, 30]
     },
-    /* 마감 — 문 닫은 방에서 새는 소리 */
-    closed: {
-      tempo: 62, len: 48,
+    /* ④ 펑키 레트로 — D major, 114 BPM, 통통 튀는 펑크 */
+    t4: {
+      name: 'FUNKY RETRO', bpm: 114, len: 32, leadType: 'square',
       lead: [
-        [0, 69, 6], [6, 72, 6], [12, 76, 8], [20, 74, 4], [24, 72, 8],
-        [32, 69, 6], [38, 67, 10]
+        [0, 74, 1], [1, 78, 1], [2, 81, 2], [4, 78, 1], [5, 74, 1], [6, 81, 2],
+        [8, 83, 1], [9, 86, 1], [10, 83, 2], [12, 78, 2], [14, 74, 2],
+        [16, 76, 1], [17, 79, 1], [18, 83, 2], [20, 86, 2], [22, 83, 2],
+        [24, 81, 1], [25, 78, 1], [26, 74, 2], [28, 81, 2], [30, 86, 2]
       ],
       bass: [
-        [0, 45, 12], [12, 41, 12], [24, 43, 12], [36, 45, 12]
-      ]
-    },
-    retro: {
-      tempo: 88, len: 48,
-      lead: [
-        [0, 69, 3], [3, 72, 3], [6, 76, 4], [10, 74, 2], [12, 72, 4],
-        [16, 69, 3], [19, 67, 3], [22, 69, 4], [26, 72, 2], [28, 76, 4],
-        [32, 74, 3], [35, 72, 3], [38, 69, 4], [42, 67, 6]
+        [0, 38, 1], [1, 38, 1], [3, 50, 1], [4, 38, 2], [6, 45, 2],
+        [8, 45, 1], [9, 45, 1], [11, 57, 1], [12, 45, 2], [14, 52, 2],
+        [16, 47, 1], [17, 47, 1], [19, 59, 1], [20, 47, 2], [22, 54, 2],
+        [24, 43, 1], [25, 43, 1], [27, 55, 1], [28, 43, 2], [30, 50, 2]
       ],
-      bass: [
-        [0, 45, 6], [6, 52, 8], [14, 45, 2],
-        [16, 43, 6], [22, 50, 8], [30, 43, 2],
-        [32, 41, 6], [38, 48, 6], [44, 43, 4]
-      ]
+      chord: [
+        [2, [62, 66, 69], 1], [6, [62, 66, 69], 1], [10, [57, 61, 64], 1], [14, [57, 61, 64], 1],
+        [18, [59, 62, 66], 1], [22, [59, 62, 66], 1], [26, [55, 59, 62], 1], [30, [55, 59, 62], 1]
+      ],
+      kick: [0, 4, 8, 12, 16, 20, 24, 28],
+      hat: [2, 6, 10, 14, 18, 22, 26, 30]
     }
   };
+
+  var BGM_OPTIONS = [
+    { id: 'auto', name: '자동', desc: '화면과 시간대에 맞춰 바뀐다' },
+    { id: '1', name: '아케이드 팝', desc: 'C장조 120 · 경쾌한 신스팝' },
+    { id: '2', name: '하이퍼 슈팅', desc: 'G장조 148 · 달리는 비트' },
+    { id: '3', name: '시티 1998', desc: 'F장조 106 · 따뜻한 시티팝' },
+    { id: '4', name: '펑키 레트로', desc: 'D장조 114 · 통통 튀는 펑크' }
+  ];
+  var bgmChoice = 'auto';
 
   function voice(n, dur, vol, type, when) {
     var o = ctx.createOscillator(), g = ctx.createGain();
@@ -228,32 +256,44 @@
     o.start(when); o.stop(when + dur + 0.03);
   }
 
+  function drum(when, kind) {
+    if (!ctx) return;
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    if (kind === 'kick') {
+      o.type = 'sine';
+      o.frequency.setValueAtTime(130, when);
+      o.frequency.exponentialRampToValueAtTime(46, when + 0.11);
+      g.gain.setValueAtTime(0.2, when);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.15);
+      o.connect(g); g.connect(musicBus); o.start(when); o.stop(when + 0.17);
+      return;
+    }
+    var nn = ctx.createBufferSource(); nn.buffer = noiseBuf;
+    var ng = ctx.createGain(), nf = ctx.createBiquadFilter();
+    nf.type = 'highpass'; nf.frequency.value = 6200;
+    ng.gain.setValueAtTime(0.016, when);
+    ng.gain.exponentialRampToValueAtTime(0.0001, when + 0.035);
+    nn.connect(nf); nf.connect(ng); ng.connect(musicBus);
+    nn.start(when); nn.stop(when + 0.04);
+  }
+
   function schedule() {
     if (!ctx || !track) return;
-    var data = TRACKS[track] || TRACKS.lobby;
-    var stepDur = 60 / data.tempo / 2; // 8분음표
+    var data = TRACKS[track] || TRACKS.t1;
+    var stepDur = 60 / data.bpm / 2; // 8분음표
     while (nextTime < ctx.currentTime + 0.5) {
       var s = step % data.len;
-      data.lead.forEach(function (e) {
-        if (e[0] === s) voice(e[1], e[2] * stepDur * 0.95, 0.055, track === 'retro' ? 'triangle' : 'square', nextTime);
+      (data.lead || []).forEach(function (e) {
+        if (e[0] === s) voice(e[1], e[2] * stepDur * 0.95, 0.05, data.leadType || 'square', nextTime);
       });
-      data.bass.forEach(function (e) {
-        if (e[0] === s) voice(e[1], e[2] * stepDur * 0.9, 0.06, 'triangle', nextTime);
+      (data.bass || []).forEach(function (e) {
+        if (e[0] === s) voice(e[1], e[2] * stepDur * 0.9, 0.055, 'triangle', nextTime);
       });
-      if (s % 4 === 0) {
-        var nn = ctx.createBufferSource(); nn.buffer = noiseBuf;
-        var ng = ctx.createGain(), nf = ctx.createBiquadFilter();
-        nf.type = 'highpass'; nf.frequency.value = 5000;
-        ng.gain.setValueAtTime(0.025, nextTime); ng.gain.exponentialRampToValueAtTime(0.0001, nextTime + 0.04);
-        nn.connect(nf); nf.connect(ng); ng.connect(musicBus); nn.start(nextTime); nn.stop(nextTime + 0.05);
-      }
-      if (track === 'game' && s % 8 === 4) {
-        var n2 = ctx.createBufferSource(); n2.buffer = noiseBuf;
-        var g2 = ctx.createGain(), f2 = ctx.createBiquadFilter();
-        f2.type = 'bandpass'; f2.frequency.value = 1800;
-        g2.gain.setValueAtTime(0.05, nextTime); g2.gain.exponentialRampToValueAtTime(0.0001, nextTime + 0.09);
-        n2.connect(f2); f2.connect(g2); g2.connect(musicBus); n2.start(nextTime); n2.stop(nextTime + 0.1);
-      }
+      (data.chord || []).forEach(function (e) {
+        if (e[0] === s) e[1].forEach(function (n) { voice(n, e[2] * stepDur * 0.8, 0.022, 'triangle', nextTime); });
+      });
+      if (data.kick && data.kick.indexOf(s) >= 0) drum(nextTime, 'kick');
+      if (data.hat && data.hat.indexOf(s) >= 0) drum(nextTime, 'hat');
       nextTime += stepDur; step++;
     }
   }
@@ -263,7 +303,7 @@
     nextTime = ctx.currentTime + 0.08; step = 0;
     musicBus.gain.cancelScheduledValues(ctx.currentTime);
     musicBus.gain.setValueAtTime(0.0001, ctx.currentTime);
-    musicBus.gain.exponentialRampToValueAtTime(0.5, ctx.currentTime + 0.6);
+    musicBus.gain.exponentialRampToValueAtTime(0.42, ctx.currentTime + 0.6);
     schedule();
     musicTimer = setInterval(schedule, 120);
   }
@@ -276,12 +316,14 @@
     }
   }
 
+  /* 자동 모드: 화면·시간대에 맞춰 ①~④ 중 고른다 */
   function resolveTrack() {
-    if (want === 'game') return 'game';
-    if (era === '1998') return 'retro';
-    if (hours === 'late') return 'late';
-    if (hours === 'closed') return 'closed';
-    return 'lobby';
+    if (bgmChoice !== 'auto') return 't' + bgmChoice;
+    if (want === 'game') return 't2';
+    if (era === '1998') return 't4';
+    if (hours === 'late') return 't3';
+    if (hours === 'closed') return 't3';
+    return 't1';
   }
 
   var API = {
@@ -299,7 +341,7 @@
     },
     setEra: function (e) {
       era = e === '1998' ? '1998' : 'modern';
-      if (want === 'lobby') { var same = track; track = null; if (same) API.setTrack('lobby'); }
+      if (want === 'lobby') { track = null; API.setTrack('lobby'); }
     },
     /* 영업 중 / 심야 / 마감 — 로비 배경음이 함께 바뀐다 */
     setHours: function (h) {
@@ -318,9 +360,32 @@
       if (!ensure()) return;
       stopLoop();
       // stopLoop가 페이드아웃을 예약하므로 다음 틱에 새로 시작
-      setTimeout(function () { if (track && enabled) startLoop(); }, 320);
+      setTimeout(function () { if (track && enabled) startLoop(); }, 300);
     },
     getTrack: function () { return want; },
+    /* ── 배경음 선택 (①②③④ / 자동) ── */
+    bgmOptions: BGM_OPTIONS,
+    getBgm: function () { return bgmChoice; },
+    setBgm: function (id) {
+      id = String(id);
+      if (!/^(auto|[1-4])$/.test(id)) id = 'auto';
+      bgmChoice = id;
+      var target = resolveTrack();
+      if (!enabled) { track = target; return target; }
+      track = target;
+      if (!ensure()) return target;
+      stopLoop();
+      setTimeout(function () { if (track && enabled && armed) startLoop(); }, 120);
+      return target;
+    },
+    /* 앱이 백그라운드로 갈 때 / 돌아올 때 */
+    suspend: function () { stopLoop(); },
+    resume: function () {
+      if (!enabled) return;
+      if (!ctx) return;
+      unlock();
+      if (!musicTimer && track) startLoop();
+    },
     labels: LABELS,
     tone: tone,
     muted: function () { stopLoop(); }

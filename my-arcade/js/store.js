@@ -60,7 +60,7 @@
       settings: {
         bgm: true, sfx: true, vibrate: true, crt: true, scanlines: 0.55, ratio: '3:4', theme: 'modern',
         shootControl: 'drag', sensitivity: 1, pad: { x: 0, y: 0, s: 1 }, btns: { x: 0, y: 0, s: 1 },
-        soundSeen: false
+        bgmTrack: 'auto', soundSeen: false
       },
       initials: 'AAA',
       daily: { date: '', freeClaim: false, missions: [], claimed: [], progress: {}, ticketsToday: 0, bonusClaimed: false },
@@ -486,6 +486,42 @@
     S = defaults(); ensureDaily(); save();
   }
 
+  /* ── 기기 변경용 백업 코드 ────────────────────────────────
+     저장 데이터를 한 줄 문자열로. 서버 없이 복사/붙여넣기로 옮긴다. */
+  function backupCode() {
+    var st = load();
+    var slim = {
+      v: st.v, coins: st.coins, tickets: st.tickets, xp: st.xp, plays: st.plays, totalScore: st.totalScore,
+      best: st.best, legendary: st.legendary, unlocked: st.unlocked, placed: st.placed, skins: st.skins,
+      settings: st.settings, initials: st.initials, stats: st.stats,
+      ranks: (st.ranks || []).filter(function (r) { return !r.seed; }),
+      posts: (st.posts || []).filter(function (p) { return p.mine; }),
+      history: (st.history || []).slice(0, 20),
+      rare: st.rare, stationsSeen: st.stationsSeen
+    };
+    var json = JSON.stringify(slim);
+    var b64 = '';
+    try { b64 = w.btoa(unescape(encodeURIComponent(json))); } catch (e) { b64 = ''; }
+    return 'ARC1-' + b64;
+  }
+  function restoreCode(code) {
+    if (!code) return { ok: false, msg: '코드가 비어 있습니다' };
+    var c = String(code).trim().replace(/\s+/g, '');
+    if (c.indexOf('ARC1-') === 0) c = c.slice(5);
+    var json = '';
+    try { json = decodeURIComponent(escape(w.atob(c))); } catch (e) { return { ok: false, msg: '코드를 읽을 수 없습니다' }; }
+    var data;
+    try { data = JSON.parse(json); } catch (e) { return { ok: false, msg: '코드가 손상됐습니다' }; }
+    if (!data || typeof data !== 'object') return { ok: false, msg: '코드가 손상됐습니다' };
+    var base = defaults();
+    var merged = merge(base, Object.assign({}, data, { v: SAVE_VER }));
+    if (data.settings) merged.settings = Object.assign({}, base.settings, data.settings);
+    S = merged;
+    ensureDaily();
+    save();
+    return { ok: true, msg: '복원 완료 · 동전 ' + S.coins + '개' };
+  }
+
   w.ArcadeStore = {
     get: load, save: save, saveSoon: saveSoon,
     levelInfo: levelInfo, addXp: addXp, refreshUnlocks: refreshUnlocks,
@@ -500,6 +536,7 @@
     owns: owns, buy: buy, exchange: exchange, findItem: findItem, place: place, gacha: gacha, slotKind: slotKind,
     addPost: addPost, addComment: addComment, likePost: likePost, setInitials: setInitials,
     mysteryUnlocked: mysteryUnlocked, markRareSeen: markRareSeen,
-    resetAll: resetAll, todayKey: todayKey, monthKey: monthKey, seasonKey: seasonKey, six: six
+    resetAll: resetAll, backupCode: backupCode, restoreCode: restoreCode,
+    todayKey: todayKey, monthKey: monthKey, seasonKey: seasonKey, six: six
   };
 })(window);

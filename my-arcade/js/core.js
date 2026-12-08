@@ -798,15 +798,26 @@
   function bindAutoPause() {
     document.addEventListener('visibilitychange', function () {
       var s = session;
-      if (!s) return;
       if (document.hidden) {
-        s.hiddenAt = performance.now();
+        if (Audio && Audio.suspend) Audio.suspend();
+        if (!s) return;
+        s.realHiddenAt = performance.now();
         if (s.state === 'play') pauseGame();
-      } else if (s.hiddenAt) {
-        var away = performance.now() - s.hiddenAt;
-        if (s.state === 'continue') s.contEndAt += away;
-        s.hiddenAt = 0;
+      } else {
+        if (Audio && Audio.resume && audioReady) Audio.resume();
+        if (!s) return;
+        var away = s.realHiddenAt ? performance.now() - s.realHiddenAt : 0;
+        /* CONTIUNE 9초 타이머는 앱을 비운 시간만큼 늘려 준다 */
+        if (s.state === 'continue' && away) s.contEndAt += away;
+        s.realHiddenAt = 0;
       }
+    });
+    document.addEventListener('pagehide', function () {
+      S.save();
+      if (Audio && Audio.suspend) Audio.suspend();
+    });
+    document.addEventListener('pageshow', function () {
+      if (Audio && Audio.resume && audioReady) Audio.resume();
     });
     function onRotate() {
       var s = session;
@@ -822,6 +833,8 @@
   function boot() {
     loadGames().then(function () {
       UI.init();
+      /* 첫 진입 인트로 — 탭 한 번으로 즉시 로비 */
+      UI.intro(function () { UI.bannerIntro(); });
       bindInputs();
       bindGameButtons();
       bindAutoPause();
@@ -834,6 +847,7 @@
           Audio.setEnabled(S.get().settings.bgm);
           Audio.setEra(S.get().settings.theme);
           Audio.setHours(UI.hoursNow().id);
+          if (Audio.setBgm) Audio.setBgm(S.get().settings.bgmTrack || 'auto');
           Audio.setTrack('lobby');
         }
         document.removeEventListener('pointerdown', once);
@@ -844,6 +858,13 @@
         var n = S.checkRecharge();
         if (n > 0) { UI.renderHud(); UI.notifyCoins(n); }
       }, 15000);
+
+      /* 오프라인 캐시 (웹에서만 · Capacitor 웹뷰에서는 등록하지 않는다) */
+      try {
+        if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+          navigator.serviceWorker.register('sw.js').catch(function () { });
+        }
+      } catch (e) { }
 
       w.addEventListener('beforeunload', function () { S.save(); });
       requestAnimationFrame(loop);

@@ -38,6 +38,27 @@
     ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill();
   }
 
+  /* ── PNG 픽셀 아트 (assets/art/*.png) ─────────────────────
+     로드된 PNG가 있으면 그쪽을 먼저 쓰고, 없으면 아래 문자 지도 스프라이트로 되돌아간다.
+     PNG는 "문자 지도 1칸 = 2 CSS px"로 그려져 있어서 scale=2 호출과 크기가 맞는다. */
+  var PNGCACHE = {};
+  function pngOf(key) { var A = w.ArcadeAssets; return A && A.spr ? A.spr(key) : null; }
+  function pngCanvas(key, white) {
+    var im = pngOf(key);
+    if (!im) return null;
+    var ck = key + (white ? '#w' : '');
+    if (PNGCACHE[ck]) return PNGCACHE[ck];
+    if (!white) { PNGCACHE[ck] = im; return im; }
+    var cv = document.createElement('canvas');
+    cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    var c = cv.getContext('2d');
+    c.drawImage(im, 0, 0);
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, cv.width, cv.height);
+    PNGCACHE[ck] = cv;
+    return cv;
+  }
+
   /* ── 스프라이트: 문자 지도 → 캔버스 캐시 ─────────────────
      '.' 투명 · k 외곽선 · d 어두운 명암 · b 기본 · l 밝은 명암 · w 하이라이트
      s 피부 · S 피부 그늘 · h 머리 · a 포인트1 · A 포인트2 · g 발광 */
@@ -71,6 +92,21 @@
   }
 
   function sprite(ctx, name, x, y, scale, flip, white) {
+    var pcv = pngCanvas(name, white);
+    if (pcv) {
+      var dw = pcv.width * scale / 2, dh = pcv.height * scale / 2;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (flip) {
+        ctx.translate(x + dw, y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(pcv, 0, 0, dw, dh);
+      } else {
+        ctx.drawImage(pcv, x, y, dw, dh);
+      }
+      ctx.restore();
+      return;
+    }
     var spr = SPR[name];
     if (!spr) return;
     var cv = sprCanvas(name, spr, white);
@@ -85,7 +121,19 @@
     }
     ctx.restore();
   }
-  function sprSize(name) { var s = SPR[name]; return s ? { w: s.map[0].length, h: s.map.length } : { w: 0, h: 0 }; }
+  function sprSize(name) {
+    var im = pngOf(name);
+    if (im) return { w: im.naturalWidth / 2, h: im.naturalHeight / 2 };
+    var s = SPR[name];
+    return s ? { w: s.map[0].length, h: s.map.length } : { w: 0, h: 0 };
+  }
+  /* 상태 이름 → PNG 파일 접미사 (히어로만 상태별 그림이 있다) */
+  function stateKey(name, state) {
+    var alt = state === 'attack' ? 'punch' : state;
+    if (pngOf(name + '_' + alt)) return name + '_' + alt;
+    if (pngOf(name + '_idle')) return name + '_idle';
+    return name;
+  }
 
   /* ── 게임별 팔레트 (캐비닛 테마) ────────────────────────── */
   var PAL = {
@@ -504,7 +552,9 @@
     o = o || {};
     var scale = o.scale || 1, face = o.face === -1 ? -1 : 1;
     var st = o.state || 'idle', ph = o.phase || 0;
-    var size = sprSize(name);
+    var key = stateKey(name, st);
+    var png = !!pngOf(key);
+    var size = sprSize(key);
     var bob = st === 'walk' ? Math.round(Math.sin(ph) * 1.5) : 0;
     var lean = st === 'attack' ? 2 * face : 0;
     var cy = y + bob;
@@ -515,8 +565,8 @@
       ell(ctx, x, y, size.w * scale * 0.36, Math.max(2, scale * 2), '#000');
       ctx.globalAlpha = 1;
     }
-    /* 공격 팔: 스프라이트 앞에 덧그린다 */
-    if (st === 'attack') {
+    /* 공격 팔: 코드 스프라이트일 때만 스프라이트 앞에 덧그린다 */
+    if (st === 'attack' && !png) {
       var reach = (o.power || 1) >= 3 ? 13 : 9;
       ctx.fillStyle = SPR[name] ? (SPR[name].pal.s || '#e8b088') : '#e8b088';
       ctx.fillRect(face > 0 ? x + (size.w - 6) * scale : x - (reach - 4) * scale + 2 * scale,
@@ -531,10 +581,10 @@
       ctx.fillRect(x - size.w * scale * 0.4 + lean, cy - (size.h + 4) * scale, 2 * scale, 3 * scale);
       ctx.globalAlpha = 1;
     }
-    sprite(ctx, name, x - size.w * scale / 2 + lean, cy - size.h * scale + scale, scale, face === -1, !!o.white);
+    sprite(ctx, key, x - size.w * scale / 2 + lean, cy - size.h * scale + scale, scale, face === -1, !!o.white);
     if (o.flash) {
       ctx.globalAlpha = 0.85;
-      sprite(ctx, name, x - size.w * scale / 2 + lean, cy - size.h * scale + scale, scale, face === -1, true);
+      sprite(ctx, key, x - size.w * scale / 2 + lean, cy - size.h * scale + scale, scale, face === -1, true);
       ctx.globalAlpha = 1;
     }
     /* 피격 시 붉은 틴트 */
@@ -556,6 +606,20 @@
     { base: '#a05ac0', dark: '#5a2a78', light: '#d08ae8', hi: '#f0d0ff', shape: 'crate' }
   ];
   function block(ctx, x, y, s, ci, kind) {
+    var tkeys = ['tile_red', 'tile_amber', 'tile_green', 'tile_blue', 'tile_purple'];
+    var tim = pngOf(tkeys[(ci - 1 + tkeys.length * 4) % tkeys.length]);
+    if (tim) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(tim, x, y, s, s);
+      if (kind === 'star') {
+        var sx2 = x + s * 0.66, sy2 = y + s * 0.3;
+        r(ctx, sx2 - 2, sy2 - 2, 5, 5, '#fffbe0');
+        r(ctx, sx2 - 1, sy2 - 1, 3, 3, '#ffffff');
+      }
+      ctx.restore();
+      return;
+    }
     var b = BLOCK[(ci - 1) % BLOCK.length];
     var pad = Math.max(1, Math.round(s * 0.04));
     /* 외곽선 */
@@ -1001,6 +1065,70 @@
     ctx.restore();
   }
 
+  /* ── 캐비닛 PNG (2.5D 일러스트) ───────────────────────────
+     PNG는 화면(CRT)만 뚫려 있어서 그 구멍 뒤에 진짜 게임 장면을 그린다. */
+  var SCENE_OF = { shooting: 'SHOOTING', puzzle: 'PUZZLE', action: 'ACTION', fighting: 'FIGHTING', racing: 'RACING', classic: 'CLASSIC' };
+  var TINT = {
+    'skin-wood': 'rgba(150,92,40,.42)', 'skin-chrome': 'rgba(160,200,225,.34)',
+    'skin-neon': 'rgba(40,230,185,.34)', 'skin-gold': 'rgba(235,180,60,.40)'
+  };
+  var CABTINT = {};
+  function cabTinted(id, skin, ac) {
+    var tint = TINT[skin];
+    if (!tint) return ac.img;
+    var key = id + '|' + skin;
+    if (CABTINT[key]) return CABTINT[key];
+    var cv = document.createElement('canvas');
+    cv.width = ac.img.naturalWidth; cv.height = ac.img.naturalHeight;
+    var c = cv.getContext('2d');
+    c.drawImage(ac.img, 0, 0);
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = tint; c.fillRect(0, 0, cv.width, cv.height);
+    c.globalCompositeOperation = 'destination-in';
+    c.drawImage(ac.img, 0, 0);
+    CABTINT[key] = cv;
+    return cv;
+  }
+  function drawCabPNG(ctx, id, opt, ac, s) {
+    var t = opt.t || 0;
+    var HH = 162, WW = ac.w * (HH / ac.h);
+    var dx = 62 - WW / 2, dy = 164 - HH;
+    /* 바닥그림자 */
+    ctx.globalAlpha = 0.5; ell(ctx, 62, 166, WW * 0.44, 5.5, '#000');
+    ctx.globalAlpha = 0.28; ell(ctx, 62, 166, WW * 0.28, 3, '#000');
+    ctx.globalAlpha = 1;
+    var hole = null;
+    if (ac.hole) {
+      var hx = dx + ac.hole[0] * WW, hy = dy + ac.hole[1] * HH;
+      var hw = ac.hole[2] * WW, hh = ac.hole[3] * HH;
+      hole = [hx, hy, hw, hh];
+      ctx.save();
+      ctx.beginPath(); ctx.rect(hx, hy, hw, hh); ctx.clip();
+      if (opt.off) {
+        r(ctx, hx, hy, hw, hh, '#05070a');
+      } else {
+        scene(ctx, SCENE_OF[id] || 'SHOOTING', t, hx, hy, hw, hh);
+      }
+      ctx.restore();
+    }
+    /* 캐비닛 본체 */
+    ctx.imageSmoothingEnabled = s < 0.98;
+    ctx.drawImage(cabTinted(id, opt.skin, ac), dx, dy, WW, HH);
+    ctx.imageSmoothingEnabled = true;
+    /* CRT 유리 반사·주사선 */
+    if (hole) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(hole[0], hole[1], hole[2], hole[3]); ctx.clip();
+      ctx.globalAlpha = 0.09;
+      poly(ctx, [[hole[0], hole[1]], [hole[0] + hole[2] * 0.34, hole[1]],
+        [hole[0] + hole[2] * 0.16, hole[1] + hole[3]], [hole[0], hole[1] + hole[3]]], '#cfefff');
+      ctx.globalAlpha = 0.13;
+      for (var sy = hole[1]; sy < hole[1] + hole[3]; sy += 2) r(ctx, hole[0], sy, hole[2], 1, '#000');
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+  }
+
   /* opt: { t, s, skin, off, light } — off면 모니터가 꺼진 채로 그린다 */
   function cabinet(ctx, id, opt) {
     opt = opt || {};
@@ -1009,6 +1137,8 @@
     var col = skinColors(opt.skin, pal);
     ctx.save();
     ctx.scale(s, s);
+    var ac = (w.ArcadeAssets && w.ArcadeAssets.cab) ? w.ArcadeAssets.cab(id) : null;
+    if (ac) { drawCabPNG(ctx, id, opt, ac, s); ctx.restore(); return; }
 
     /* 바닥 그림자 */
     ctx.globalAlpha = 0.55;
