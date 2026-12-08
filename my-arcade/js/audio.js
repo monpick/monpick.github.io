@@ -11,8 +11,22 @@
 
   function midi(n) { return 440 * Math.pow(2, (n - 69) / 12); }
 
+  function unlock() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (!ctx) return;
+    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+    try {
+      var sb = ctx.createBuffer(1, 1, 22050);
+      var src = ctx.createBufferSource();
+      src.buffer = sb;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch (e) {}
+  }
+
   function ensure() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return true; }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (ctx) { if (ctx.state === 'suspended') unlock(); return true; }
     var AC = w.AudioContext || w.webkitAudioContext;
     if (!AC) return false;
     try { ctx = new AC(); } catch (e) { return false; }
@@ -23,6 +37,7 @@
     noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
     var d = noiseBuf.getChannelData(0);
     for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    unlock();
     return true;
   }
 
@@ -270,7 +285,7 @@
   }
 
   var API = {
-    init: function () { armed = true; var ok = ensure(); if (ok) API.setEnabled(API.isEnabled()); return ok; },
+    init: function () { armed = true; var ok = ensure(); if (ok) { unlock(); API.setEnabled(API.isEnabled()); } return ok; },
     isEnabled: function () { return enabled; },
     setEnabled: function (on) {
       enabled = !!on;
@@ -278,7 +293,7 @@
       if (track) startLoop();
     },
     play: function (name) {
-      if (!enabled || !armed) return;      // 첫 터치 전에는 소리 장치를 열지 않는다
+      if (!armed) return;                  // 첫 터치 전에는 소리 장치를 열지 않는다
       if (!ensure()) return;
       var f = SFX[name]; if (f) { try { f(); } catch (e) { } }
     },
@@ -310,6 +325,13 @@
     tone: tone,
     muted: function () { stopLoop(); }
   };
+
+  ['touchstart', 'touchend', 'pointerdown', 'click'].forEach(function (ev) {
+    w.addEventListener(ev, function () {
+      if (!armed) API.init();
+      else if (ctx && ctx.state === 'suspended') unlock();
+    }, { capture: true, passive: true });
+  });
 
   w.ArcadeAudio = API;
 })(window);
