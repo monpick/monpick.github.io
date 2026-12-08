@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>MY ARCADE — 그때 그 오락실</title>
+<meta name="description" content="여섯 대의 오락기, 동전 하나, 그리고 내 방. 브라우저에서 바로 하는 16비트 오락실.">
+<meta name="theme-color" content="#0b0d0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MY ARCADE">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon.svg">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" data-screen="lobby" data-era="modern" data-crt="on">
+  <div class="scan-1998" aria-hidden="true"></div>
+
+  <div class="room-bg" aria-hidden="true">
+    <div class="room-back"></div>
+    <div class="room-floor"></div>
+    <div class="room-glow"></div>
+    <div class="room-dust" id="dust"></div>
+    <div class="room-scan"></div>
+  </div>
+
+  <header class="hud">
+    <button class="hud-brand" type="button" data-nav="lobby">
+      <b>MY ARCADE <em class="era-badge">1998</em></b><span>그때 그 오락실</span>
+    </button>
+    <div class="hud-stats">
+      <div class="chip coin" title="동전"><i></i><span id="hud-coins">5</span></div>
+      <div class="chip ticket" title="티켓"><i></i><span id="hud-tickets">0</span></div>
+      <button class="hud-btn" type="button" id="btn-sound" aria-label="소리 보관소">소리</button>
+      <button class="hud-btn" type="button" id="btn-settings" aria-label="설정">설정</button>
+    </div>
+  </header>
+
+  <main class="stage">
+
+    <!-- LOBBY -->
+    <section class="screen is-on" id="screen-lobby" aria-label="오락실 로비">
+      <div class="lobby-head">
+        <div class="neon-sign" id="neon-sign">
+          <div class="sign-frame">
+            <span class="sign-word" data-text="MY ARCADE">MY ARCADE</span>
+            <span class="sign-sub">그때 그 오락실</span>
+          </div>
+          <span class="era-stamp">1998 · 추억 모드</span>
+          <div class="sign-bulbs" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+        </div>
+        <div class="room-state">
+          <div class="state-top">
+            <span class="state-name" id="lv-name">낡은 동네 오락실</span>
+            <span class="state-lv" id="lv-badge">Lv.1</span>
+            <span class="state-open" id="open-badge">영업중</span>
+          </div>
+          <div class="xp"><i id="xp-fill"></i></div>
+          <p class="state-desc" id="lv-desc">간판 불이 하나 나가 있고, 바닥은 오래 밟아 반들거린다.</p>
+          <div class="state-stats">
+            <span>플레이 <b id="stat-plays">0</b>판</span>
+            <span>최고 <b id="stat-best">0</b></span>
+            <span>연속 출석 <b id="stat-streak">0</b>일</span>
+            <span>단골 <b id="stat-grade">첫 방문</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="lobby-grid">
+        <div class="hall">
+          <div class="hall-head">
+            <h2>게임기</h2>
+            <span id="hall-note">6대 · 지금 3대 가동 중</span>
+          </div>
+          <div class="cab-row" id="cab-row"></div>
+          <p class="hall-foot" id="hall-foot">기계를 누르면 설명 스티커와 최고 점수를 볼 수 있다.</p>
+        </div>
+
+        <aside class="lobby-side">
+          <section class="panel board-panel">
+            <div class="panel-head"><h3>최고 점수</h3><button type="button" class="link-btn" data-nav="rank">전체</button></div>
+            <ol class="top-board" id="top-board"></ol>
+          </section>
+
+          <button type="button" class="panel room-panel" id="room-card">
+            <div class="panel-head"><h3>내 오락실</h3><span class="link-like">꾸미기</span></div>
+            <canvas id="room-mini" width="320" height="200" aria-label="내 오락실 미리보기"></canvas>
+            <span class="room-note" id="room-note">장식 0개 · 벽이 비어 있다</span>
+          </button>
+
+          <div class="prop-row">
+            <button type="button" class="panel prop" id="prop-changer">
+              <span class="prop-art coin-machine" aria-hidden="true"><i></i></span>
+              <b>동전 교환기</b>
+              <span id="changer-note">오늘 몫 5개</span>
+            </button>
+            <button type="button" class="panel prop" id="prop-prize">
+              <span class="prop-art prize-case" aria-hidden="true"><i></i></span>
+              <b>경품 교환소</b>
+              <span>티켓으로 장식</span>
+            </button>
+          </div>
+
+          <section class="panel recent-panel">
+            <div class="panel-head"><h3>최근 기록</h3><span style="font-family:var(--tiny);font-size:9px;color:var(--dim)">내 판</span></div>
+            <ol class="recent-list" id="recent-list"></ol>
+          </section>
+
+          <div class="panel tip-panel">
+            <span class="tip-label">한 줄</span>
+            <p id="tip-text">동전은 하루에 한 번, 교환기에서 무료로 받을 수 있어요.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- GAME -->
+    <section class="screen screen-game" id="screen-game" aria-label="게임 화면">
+      <div class="game-bar">
+        <button type="button" class="bar-btn" id="btn-exit">나가기</button>
+        <div class="bar-title"><b id="game-name">STAR BREAKER</b><span id="game-sub">SHOOTING</span></div>
+        <div class="bar-score"><span>SCORE</span><b id="game-score">0</b></div>
+      </div>
+
+      <div class="cab-frame" id="cab-frame">
+        <div class="frame-marquee">
+          <span id="frame-title">STAR BREAKER</span>
+          <em id="frame-high">HI 000000</em>
+        </div>
+        <div class="bezel-wrap">
+          <div class="bezel" id="bezel">
+            <canvas id="game-canvas" width="360" height="480"></canvas>
+            <div class="crt" aria-hidden="true"></div>
+            <div class="bezel-glare" aria-hidden="true"></div>
+            <div class="game-overlay" id="game-overlay" hidden></div>
+          </div>
+        </div>
+        <div class="frame-deck">
+          <div class="pad-zone" id="pad-zone">
+            <div class="dpad" id="dpad" aria-label="방향키">
+              <button type="button" class="pad-btn up" data-k="up" aria-label="위"></button>
+              <button type="button" class="pad-btn left" data-k="left" aria-label="왼쪽"></button>
+              <span class="pad-hub" aria-hidden="true"></span>
+              <button type="button" class="pad-btn right" data-k="right" aria-label="오른쪽"></button>
+              <button type="button" class="pad-btn down" data-k="down" aria-label="아래"></button>
+            </div>
+            <div class="abtns" id="abtns">
+              <button type="button" class="abtn c" data-k="c">C</button>
+              <button type="button" class="abtn b" data-k="b">B</button>
+              <button type="button" class="abtn a" data-k="a">A</button>
+            </div>
+          </div>
+          <div class="deck-bar">
+            <button type="button" class="deck-btn" id="btn-sticker">설명 스티커</button>
+            <button type="button" class="deck-btn" id="btn-pad-edit">버튼 배치</button>
+            <button type="button" class="deck-btn" id="btn-ratio">화면 3:4</button>
+            <button type="button" class="deck-btn" id="btn-crt">주사선 켬</button>
+            <button type="button" class="deck-btn" id="btn-pause">일시정지</button>
+          </div>
+          <div class="pad-edit-bar" id="pad-edit-bar" hidden>
+            <span>끌어서 옮기고, 크기를 맞추세요</span>
+            <label>십자 <input type="range" id="pad-scale" min="0.7" max="1.5" step="0.05"></label>
+            <label>버튼 <input type="range" id="btn-scale" min="0.7" max="1.5" step="0.05"></label>
+            <button type="button" class="deck-btn" id="pad-reset">되돌리기</button>
+            <button type="button" class="deck-btn is-on" id="pad-done">완료</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DECOR -->
+    <section class="screen" id="screen-decor" aria-label="오락실 꾸미기">
+      <div class="screen-head">
+        <h2>내 오락실</h2>
+        <p>티켓으로 사서 방에 놓는다. 자리를 누르면 바꿀 수 있다.</p>
+      </div>
+      <div class="room-full-wrap">
+        <canvas id="room-full" width="640" height="400" aria-label="내 오락실"></canvas>
+        <div class="room-tools">
+          <span id="decor-hint">놓을 물건을 고르세요</span>
+          <button type="button" class="deck-btn" id="btn-clear-room">다 치우기</button>
+        </div>
+      </div>
+      <div class="tabs" id="decor-tabs">
+        <button type="button" class="is-on" data-tab="shop">상점</button>
+        <button type="button" data-tab="own">내 물건</button>
+        <button type="button" data-tab="skin">캐비닛</button>
+      </div>
+      <div class="tabs sub-tabs" id="decor-filter">
+        <button type="button" class="is-on" data-kind="all">전체</button>
+        <button type="button" data-kind="sign">간판</button>
+        <button type="button" data-kind="wall">벽</button>
+        <button type="button" data-kind="floor">바닥</button>
+        <button type="button" data-kind="ceiling">천장</button>
+      </div>
+      <div class="decor-list" id="decor-list"></div>
+    </section>
+
+    <!-- DAILY -->
+    <section class="screen" id="screen-daily" aria-label="오늘의 오락실">
+      <div class="screen-head">
+        <h2>오늘의 오락실</h2>
+        <p id="daily-date">2026년 12월 8일 화요일</p>
+      </div>
+      <div class="daily-reco" id="daily-reco"></div>
+      <section class="panel mission-panel">
+        <div class="panel-head"><h3>일일 미션</h3><span id="mission-count">0 / 3</span></div>
+        <div id="mission-list" class="mission-list"></div>
+        <div class="mission-foot">
+          <span id="mission-note">셋 다 하면 보너스 동전 3개</span>
+          <button type="button" class="deck-btn" id="mission-bonus">보너스 받기</button>
+        </div>
+      </section>
+      <section class="panel streak-panel">
+        <div class="panel-head"><h3>출석</h3><span id="streak-note">연속 0일</span></div>
+        <div class="streak-row" id="streak-row"></div>
+        <button type="button" class="btn btn-primary" id="btn-free-coins">오늘 동전 받기</button>
+      </section>
+      <section class="panel today-tip" id="daily-tip"></section>
+    </section>
+
+    <!-- ARCHIVE -->
+    <section class="screen" id="screen-archive" aria-label="추억 보관소">
+      <div class="screen-head">
+        <h2>추억 보관소</h2>
+        <p>옛날 기계 도감, 간식 이야기, 그리고 단골들의 글.</p>
+      </div>
+      <div class="tabs" id="archive-tabs">
+        <button type="button" class="is-on" data-tab="book">기계 도감</button>
+        <button type="button" data-tab="snack">간식</button>
+        <button type="button" data-tab="board">이야기</button>
+        <button type="button" data-tab="tips">공략</button>
+      </div>
+      <div id="archive-body"></div>
+    </section>
+
+    <!-- RANK -->
+    <section class="screen" id="screen-rank" aria-label="랭킹">
+      <div class="screen-head">
+        <h2>랭킹</h2>
+        <p>세 글자 이니셜. 오늘의 기록은 자정에 넘어간다.</p>
+      </div>
+      <div class="tabs" id="rank-tabs">
+        <button type="button" class="is-on" data-tab="all">전체</button>
+        <button type="button" data-tab="game">게임별</button>
+        <button type="button" data-tab="today">오늘</button>
+        <button type="button" data-tab="season">시즌</button>
+      </div>
+      <div class="rank-head">
+        <div class="rank-initials">
+          <span>내 이니셜</span>
+          <input id="initials-input" maxlength="3" inputmode="text" autocomplete="off" spellcheck="false" value="ACE">
+          <button type="button" class="deck-btn" id="initials-save">저장</button>
+        </div>
+        <select id="rank-game" class="rank-select" aria-label="게임 선택"></select>
+      </div>
+      <div id="rank-body"></div>
+      <section class="panel legend-panel" id="legend-panel"></section>
+    </section>
+
+  </main>
+
+  <nav class="dock" aria-label="오락실 메뉴">
+    <button type="button" class="dock-btn is-on" data-nav="lobby"><b>로비</b><span>기계 6대</span></button>
+    <button type="button" class="dock-btn" data-nav="decor"><b>꾸미기</b><span>장식 상점</span></button>
+    <button type="button" class="dock-btn" data-nav="daily"><b>오늘</b><span>미션·추천</span></button>
+    <button type="button" class="dock-btn" data-nav="archive"><b>보관소</b><span>이야기</span></button>
+    <button type="button" class="dock-btn" data-nav="rank"><b>랭킹</b><span>이니셜</span></button>
+  </nav>
+
+  <div id="sheet" class="sheet" hidden></div>
+  <div id="modal" class="modal"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ads.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/core.js"></script>
+</body>
+</html>

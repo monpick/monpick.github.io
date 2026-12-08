@@ -1,0 +1,14 @@
+{
+  "name": "MY ARCADE — 그때 그 오락실",
+  "short_name": "MY ARCADE",
+  "description": "여섯 대의 오락기, 동전 하나, 그리고 내 방.",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0d0a",
+  "theme_color": "#0b0d0a",
+  "icons": [
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
