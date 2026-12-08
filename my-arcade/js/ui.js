@@ -222,7 +222,7 @@
           esc(isRare ? '해금 완료 · 다음 입고' : (g.unlock ? g.unlock.text : '곧 입고')) + '</span></span>') +
         '</span>' +
         '<div class="cab-meta"><span class="cab-genre">' + esc(g.genre) + ' · ' + esc(g.since) + '</span>' +
-        '<span class="cab-best' + (mine ? '' : ' is-empty') + '"><em>내 최고</em> ' + (mine ? six(mine) : '---') + '</span></div>';
+        '<span class="cab-best' + (mine ? '' : ' is-empty') + '"><em>BEST</em> ' + (mine ? six(mine) : '---') + '</span></div>';
       card.addEventListener('click', function () { UI.pickCabinet(g.id); });
       el.cabRow.appendChild(card);
     });
