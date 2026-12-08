@@ -511,8 +511,13 @@
         ctx.fillStyle = '#e0553c'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
       }
       if (st.msgT > 0) {
-        ctx.globalAlpha = Math.min(1, st.msgT);
-        ctx.fillStyle = '#ffe6a8'; ctx.font = 'bold 18px "GalmuriMono11", monospace'; ctx.textAlign = 'center';
+        ctx.font = 'bold 18px "GalmuriMono11", monospace'; ctx.textAlign = 'center';
+        var tw = ctx.measureText(st.msg).width;
+        ctx.globalAlpha = Math.min(1, st.msgT * 1.8);
+        ctx.fillStyle = 'rgba(4,10,7,.82)';
+        ctx.fillRect(W / 2 - tw / 2 - 7, 206, tw + 14, 24);
+        ctx.globalAlpha = Math.min(1, st.msgT * 1.5);
+        ctx.fillStyle = '#ffe6a8';
         ctx.fillText(st.msg, W / 2, 226);
         ctx.globalAlpha = 1;
       }
@@ -539,6 +544,8 @@
           garbNext: st.garbNext, board: st.board.map(function (r) { return r.slice(); })
         };
       },
+      /* 테스트용 — 레벨업·방해줄 연출을 바로 확인한다 */
+      _setClears: function (n) { if (!st) return; st.totalClears = n; st.garbNext = Math.max(1, n); return st.totalClears; },
       continueGame: function () {
         if (!st) return;
         /* 컨티뉴는 새 판 — 쌓인 블록을 모두 비우고 시작해야

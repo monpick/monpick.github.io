@@ -1057,7 +1057,11 @@
       }
       if (st.msgT > 0) {
         ctx.globalAlpha = Math.min(1, st.msgT);
-        ctx.fillStyle = '#f0d8a0'; ctx.font = 'bold 22px "GalmuriMono11", monospace'; ctx.textAlign = 'center';
+        ctx.font = 'bold 22px "GalmuriMono11", monospace'; ctx.textAlign = 'center';
+        var mw = ctx.measureText(st.msg).width;
+        ctx.fillStyle = 'rgba(6,4,10,.72)';
+        ctx.fillRect(W / 2 - mw / 2 - 8, 158, mw + 16, 28);
+        ctx.fillStyle = '#f0d8a0';
         ctx.fillText(st.msg, W / 2, 180);
         ctx.globalAlpha = 1;
       }

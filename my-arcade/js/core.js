@@ -5,7 +5,7 @@
 
   var D = w.ARCADE_DATA, S = w.ArcadeStore, UI = w.ArcadeUI, Audio = w.ArcadeAudio, Input = w.ArcadeInput;
   var FILES = ['shooting', 'action', 'puzzle'];   // 1차 가동 3대만 싣는다 (나머지는 창고)
-  var V = '20261209e';                            // 게임 스크립트 캐시 무효화
+  var V = '20261209f';                            // 게임 스크립트 캐시 무효화
   var session = null;
   var audioReady = false;
   var lastTs = 0;
